@@ -2,7 +2,7 @@
 {% block title %}Jobs · Job Agent{% endblock %}
 {% block content %}
 <h1>Discovered jobs</h1>
-<p class="sub">{{ total }} listing(s) match the current filter. Scores are deterministic; the local model only enriches extraction.</p>
+<p class="sub">Showing {{ total }} listing(s), highest score first (up to 300 per view). Scores are deterministic; the local model only enriches extraction.</p>
 
 <form class="filters" method="get" action="/jobs">
   <input type="text" name="q" value="{{ q }}" placeholder="Search title, company, skill…">
