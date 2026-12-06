@@ -1,0 +1,35 @@
+# Application package — {{ job.title }}{% if job.company %} at {{ job.company }}{% endif %}
+
+**Match score:** {% if score %}{{ "%.1f"|format(score.total_score) }} / 100 · **{{ score.band | replace('_', ' ') }}**{% else %}not scored{% endif %}
+**Workflow:** {{ workflow | replace('_', ' ') }}
+**Apply here:** {{ job.url }}
+**Source:** {{ job.source_key }} · **Location:** {{ job.location or "not stated" }}{% if job.remote %} (remote){% endif %}
+**Verification:** {{ job.verification_status }} — {{ job.verification_note }}
+
+{% if score and score.blockers %}
+## Why this needs care
+{% for blocker in score.blockers %}- ⚠️ {{ blocker }}
+{% endfor %}{% endif %}
+## Why it matched
+{% for reason in score.reasons %}- {{ reason }}
+{% endfor %}
+## Generated documents
+{% for doc in documents %}- {{ doc.kind | replace('_', ' ') | title }}: `{{ doc.file_path }}` ({{ doc.format }})
+{% endfor %}
+## Answers ready to paste
+{% for answer in answers.ready %}
+- **{{ answer.label }}:** {{ answer.value }}
+{% endfor %}
+{% if answers.missing %}
+## You must decide these
+{% for answer in answers.missing %}
+- **{{ answer.label }}** — {{ answer.value or "no answer yet" }} _（{{ answer.source }}）_
+{% endfor %}{% endif %}
+## Cover letter
+{{ cover_letter_text }}
+
+## Manual checklist
+1. Open the application URL and confirm the listing is still live.
+2. Upload `{{ resume_name }}` and `{{ cover_name }}`.
+3. Paste the answers above; replace anything marked "no answer yet".
+4. Submit, then mark the application as submitted in the dashboard with any confirmation reference.

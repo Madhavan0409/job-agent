@@ -1,0 +1,147 @@
+# Candidate profile — the single source of truth.
+#
+# The agent may only repeat facts that appear in this file. Any resume,
+# cover letter or application answer that mentions something not listed
+# here is a bug (see app/materials/truthfulness.py).
+#
+# Fields left empty are treated as "unknown" and are never invented.
+# They are queued as approval questions when an application needs them.
+
+candidate:
+  full_name: "Madhavan C"
+  headline: "BCA Graduate · MCA (Distance) · Data Science & Generative AI"
+  email: "cmadhavan38@gmail.com"
+  phone: ""                 # unknown — the agent will ask before using it
+  location: "Bengaluru, Karnataka, India"
+  country: "India"
+  willing_remote: true
+  willing_relocate: false
+  notice_period: "Immediate"
+  languages: ["English", "Tamil", "Kannada", "Hindi"]
+
+  links:
+    github: "https://github.com/Madhavan0409"
+    linkedin: ""            # unknown — asked before use
+    portfolio: ""
+
+  education:
+    - degree: "Bachelor of Computer Applications (BCA)"
+      institution: "Completed"
+      status: "Graduated"
+      year: "2025"
+      location: "Karnataka, India"
+      highlights:
+        - "Computer applications, programming fundamentals, databases and web technologies."
+    - degree: "Master of Computer Applications (MCA)"
+      institution: "Distance education"
+      status: "Pursuing"
+      year: "Expected 2027"
+      location: "Karnataka, India"
+      highlights:
+        - "Currently enrolled; distance mode, so available for full-time work."
+
+  experience:
+    total_professional_years: 0
+    position: "Fresher"
+    internships:
+      - role: "Data Science and Generative AI Trainee / Intern"
+        company: "PySpiders, BTM Layout, Bengaluru"
+        period: "March 2026 – November 2026"
+        employment_type: "Training + internship"
+        highlights:
+          - "Hands-on training in Python, SQL and data science workflows."
+          - "Built LLM-powered chatbots with LangChain and LLM APIs."
+          - "Implemented retrieval-augmented generation (RAG) pipelines with embeddings and vector search."
+          - "Worked with Pandas, NumPy and scikit-learn on applied data projects."
+
+  skills:
+    # `core` drives the skills component of the match score.
+    core:
+      - Python
+      - SQL
+      - Generative AI
+      - LLM integration
+      - LangChain
+      - RAG (Retrieval-Augmented Generation)
+      - Embeddings
+      - Vector search
+      - FastAPI
+      - REST APIs
+      - Pandas
+      - NumPy
+      - scikit-learn
+      - Power BI
+      - Git
+    working:
+      - Supabase
+      - SQLite
+      - Excel
+      - HTML
+      - CSS
+      - JavaScript
+      - Prompt engineering
+      - Data visualisation
+      - Data cleaning
+      - Chatbot development
+    soft:
+      - Written communication
+      - Documentation
+      - Debugging
+      - Self-directed learning
+
+  projects:
+    - name: "Jolly Mady Knowledge AI (AI Knowledge Platform)"
+      summary: "A knowledge platform that answers questions over personal and technical documents."
+      stack: ["Python", "LangChain", "RAG", "Embeddings", "Vector search", "LLM APIs"]
+      highlights:
+        - "Document ingestion, chunking and embedding pipeline."
+        - "Retrieval-augmented answering with source-grounded responses."
+        - "Chat interface for exploring a document collection."
+      url: ""
+    - name: "RAG Document Question-Answering System"
+      summary: "Ask questions about PDFs and get answers grounded in the retrieved passages."
+      stack: ["Python", "LangChain", "Embeddings", "Vector search"]
+      highlights:
+        - "End-to-end ingestion, indexing and retrieval."
+        - "Grounded answers that cite the retrieved context."
+      url: ""
+    - name: "Hospital Management Power BI Dashboard"
+      summary: "Interactive dashboard for hospital operations and patient metrics."
+      stack: ["Power BI", "Excel", "Data modelling"]
+      highlights:
+        - "Star-schema data model with DAX measures."
+        - "KPIs for admissions, occupancy and department performance."
+      url: ""
+    - name: "Mobile Shop Sales Power BI Dashboard"
+      summary: "Sales analytics dashboard for a mobile phone retailer."
+      stack: ["Power BI", "Excel", "DAX"]
+      highlights:
+        - "Revenue, product mix and trend analysis."
+        - "Interactive filters for brand, model and period."
+      url: ""
+    - name: "Applied data analysis projects"
+      summary: "Exploratory analysis and classical ML exercises on public datasets."
+      stack: ["Pandas", "NumPy", "scikit-learn", "Matplotlib"]
+      highlights:
+        - "Cleaning, feature preparation and model evaluation."
+        - "Notebook-based reporting of findings."
+      url: ""
+
+  # Canonical answers used to fill application forms. Anything not here,
+  # or explicitly null, becomes an approval question instead of a guess.
+  answers:
+    expected_ctc: null                 # never guessed
+    current_ctc: null
+    notice_period: "Immediate"
+    willing_to_relocate: "No"          # Bengaluru-based, remote-friendly
+    work_authorization: "Indian citizen, authorised to work in India"
+    availability: "Immediate"
+    why_this_company: null             # generated from the job description, never invented
+    highest_qualification: "BCA (Bachelor of Computer Applications); MCA pursuing"
+    graduation_year: "2025"
+    gender: null                       # personal — asked, never inferred
+    category: null                     # personal — asked
+    disability: null                   # personal — asked
+    veteran_status: null               # personal — asked
+    criminal_record: null              # legal declaration — always asked
+    background_check_consent: null     # always asked

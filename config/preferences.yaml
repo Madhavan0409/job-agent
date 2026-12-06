@@ -1,0 +1,208 @@
+# Job search preferences, scoring weights and safety thresholds.
+
+daily:
+  target_applications: 25        # report the real number if fewer exist
+  max_jobs_per_run: 400
+  min_score_to_prepare: 70       # below this the job is rejected
+  min_score_to_autosubmit: 85    # hybrid autonomy: only high-confidence jobs
+  max_automated_per_run: 5       # conservative ceiling
+  max_llm_calls_per_run: 30      # qwen2.5:3b on 8 GB RAM: keep it small
+  fresh_days: 30                 # ignore listings older than this
+  stale_days: 45                 # mark as expired after this
+
+# Weights must sum to 1.0. Components are deterministic; the LLM only
+# enriches extraction and never changes a hard eligibility decision.
+weights:
+  skills: 0.30
+  education: 0.15
+  experience: 0.15
+  projects: 0.20
+  location: 0.10
+  opportunity: 0.10
+
+# Priority 1 and 2 titles plus semantically adjacent roles.
+roles:
+  priority_1:
+    - "Generative AI Developer"
+    - "AI/ML Engineer"
+    - "AI Engineer"
+    - "Machine Learning Engineer"
+  priority_2:
+    - "Data Scientist"
+    - "Data Analyst"
+    - "Python Developer"
+  adjacent:
+    - "Junior AI Developer"
+    - "LLM Developer"
+    - "RAG Developer"
+    - "AI Automation Developer"
+    - "Python Backend Developer"
+    - "Data Science Intern"
+    - "GenAI Intern"
+    - "ML Intern"
+  # Used for semantic (keyword + optional LLM) title/description matching.
+  title_keywords:
+    - "ai"
+    - "artificial intelligence"
+    - "machine learning"
+    - "ml"
+    - "genai"
+    - "generative"
+    - "llm"
+    - "rag"
+    - "nlp"
+    - "data science"
+    - "data scientist"
+    - "data analyst"
+    - "python"
+    - "analytics"
+    - "deep learning"
+  # Titles that fail the experience requirement even if they mention AI.
+  exclude_title_patterns:
+    - "\\bsenior\\b"
+    - "\\bstaff\\b"
+    - "\\bprincipal\\b"
+    - "\\barchitect\\b"
+    - "\\bmanager\\b"
+    - "\\bdirector\\b"
+    - "\\bhead of\\b"
+    - "\\bvp\\b"
+    - "\\blead\\b"
+    - "\\b(?:[3-9]|[1-9][0-9])\\+?\\s*years?\\b"
+
+# Fresher guard rails. These are hard blockers, not opinions.
+eligibility:
+  max_required_experience_years: 2
+  reject_if_requires_degree:
+    - "B.Tech only"
+    - "B.E only"
+    - "M.Tech mandatory"
+  accept_degrees:
+    - "BCA"
+    - "MCA"
+    - "B.Sc"
+    - "BSc"
+    - "any graduate"
+    - "bachelor"
+    - "computer applications"
+  unpaid_markers:
+    - "unpaid"
+    - "no stipend"
+    - "without stipend"
+    - "equity only"
+
+location:
+  home_city: "Bengaluru"
+  home_state: "Karnataka"
+  country: "India"
+  acceptable:
+    - "bengaluru"
+    - "bangalore"
+    - "remote"
+    - "work from home"
+    - "wfh"
+    - "anywhere in india"
+    - "india"
+  # Remote roles restricted to other regions score lower and are flagged.
+  foreign_markers:
+    - "usa only"
+    - "us only"
+    - "united states only"
+    - "europe only"
+    - "uk only"
+    - "canada only"
+    - "emea"
+
+# Skill synonyms used by the deterministic skills extractor.
+skill_synonyms:
+  Python: ["python", "py3"]
+  SQL: ["sql", "postgres", "mysql", "sqlite", "t-sql", "query language"]
+  FastAPI: ["fastapi", "fast api"]
+  "REST APIs": ["rest api", "restful", "rest services", "api development"]
+  "Generative AI": ["generative ai", "genai", "gen ai", "generative artificial intelligence"]
+  "LLM integration": ["llm", "large language model", "openai api", "llm api", "gpt", "claude api"]
+  LangChain: ["langchain", "lang chain", "llamaindex", "llama index"]
+  RAG: ["rag", "retrieval augmented generation", "retrieval-augmented"]
+  Embeddings: ["embedding", "embeddings", "sentence transformers"]
+  "Vector search": ["vector search", "vector database", "vector store", "pinecone", "faiss", "chromadb", "pgvector", "qdrant"]
+  Pandas: ["pandas"]
+  NumPy: ["numpy"]
+  "scikit-learn": ["scikit-learn", "sklearn", "scikit learn"]
+  "Power BI": ["power bi", "powerbi"]
+  Excel: ["excel", "spreadsheet", "advanced excel"]
+  Git: ["git", "github", "gitlab", "version control"]
+  SQLite: ["sqlite"]
+  Supabase: ["supabase", "postgres"]
+  HTML: ["html", "html5"]
+  CSS: ["css", "css3", "tailwind"]
+  JavaScript: ["javascript", "typescript", "react", "node.js", "nodejs"]
+  "Chatbot development": ["chatbot", "conversational ai", "virtual assistant"]
+  "Prompt engineering": ["prompt engineering", "prompt design"]
+  "Data visualisation": ["data visualisation", "data visualization", "dashboard", "dashboards", "reporting"]
+  "Data cleaning": ["data cleaning", "data wrangling", "etl", "preprocessing"]
+  "Machine learning": ["machine learning", "ml model", "supervised learning", "classification", "regression"]
+
+# Project relevance signals: JD keyword -> project it supports.
+project_signals:
+  "Jolly Mady Knowledge AI (AI Knowledge Platform)":
+    - "knowledge base"
+    - "knowledge platform"
+    - "document"
+    - "chatbot"
+    - "conversational"
+    - "rag"
+    - "retrieval"
+    - "llm"
+    - "langchain"
+    - "embedding"
+    - "vector"
+    - "question answering"
+    - "semantic search"
+  "RAG Document Question-Answering System":
+    - "rag"
+    - "retrieval augmented"
+    - "pdf"
+    - "document q&a"
+    - "question answering"
+    - "embedding"
+  "Hospital Management Power BI Dashboard":
+    - "power bi"
+    - "dashboard"
+    - "healthcare"
+    - "hospital"
+    - "kpi"
+    - "business intelligence"
+  "Mobile Shop Sales Power BI Dashboard":
+    - "power bi"
+    - "sales analytics"
+    - "retail"
+    - "dashboard"
+    - "revenue"
+  "Applied data analysis projects":
+    - "pandas"
+    - "numpy"
+    - "scikit-learn"
+    - "exploratory data analysis"
+    - "eda"
+    - "statistics"
+    - "machine learning"
+    - "data analysis"
+
+# Salary/opportunity quality. We cannot verify salary claims, so the
+# component rewards disclosure and signals of a real, paid role.
+opportunity:
+  good_employment_types:
+    - "full-time"
+    - "full time"
+    - "permanent"
+    - "internship"
+    - "trainee"
+    - "contract"
+  paid_markers:
+    - "stipend"
+    - "salary"
+    - "per annum"
+    - "lpa"
+    - "per month"
+    - "ctc"
+  min_description_chars: 400

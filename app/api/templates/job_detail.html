@@ -1,0 +1,179 @@
+{% extends "base.html" %}
+{% block title %}{{ job.title }} · Job Agent{% endblock %}
+{% block content %}
+<div class="row between" style="align-items:flex-start">
+  <div>
+    <h1 style="margin-bottom:2px">{{ job.title }}</h1>
+    <p class="sub" style="margin-bottom:10px">
+      {{ job.company or 'Unknown company' }} · {{ job.location or 'location not stated' }}
+      {% if job.salary_text %} · {{ job.salary_text }}{% endif %}
+    </p>
+    <div class="row" style="margin-bottom:16px">
+      <span class="chip {{ job.verification_status|verify }}">{{ job.verification_status|replace('_', ' ') }}</span>
+      <span class="chip muted">{{ job.source_key }}</span>
+      {% if job.remote %}<span class="chip muted">remote</span>{% endif %}
+      {% if job.deadline %}<span class="chip warn">deadline {{ job.deadline|short_dt }}</span>{% endif %}
+      {% if app %}<span class="chip {{ app.status|chip }}">{{ app.status|replace('_', ' ') }}</span>{% endif %}
+    </div>
+  </div>
+  <div class="row">
+    <a class="btn" href="{{ job.url }}" target="_blank" rel="noopener noreferrer">Open original ↗</a>
+    {% if score %}<span class="chip {{ 'good' if score.band == 'high_match' else ('warn' if score.band == 'approval_required' else 'muted') }}">{{ "%.1f"|format(score.total_score) }} / 100</span>{% endif %}
+  </div>
+</div>
+
+<div class="cols">
+  <div>
+    {% if app %}
+    <div class="card" style="margin-bottom:18px">
+      <div class="panel-head">
+        <h2>Application workflow</h2>
+        <span class="chip {{ app.status|chip }}">{{ app.status|replace('_', ' ') }}</span>
+      </div>
+      <dl class="kv">
+        <dt>Workflow</dt><dd>{{ app.workflow }}</dd>
+        <dt>Match score</dt><dd>{{ "%.1f"|format(app.match_score) }}</dd>
+        <dt>Attempts</dt><dd>{{ app.attempts }}</dd>
+        {% if app.submitted_at %}<dt>Submitted at</dt><dd>{{ app.submitted_at|short_dt }}</dd>{% endif %}
+        {% if app.confirmation_ref %}<dt>Reference</dt><dd class="mono">{{ app.confirmation_ref }}</dd>{% endif %}
+        {% if app.last_error %}<dt>Last error</dt><dd>{{ app.last_error }}</dd>{% endif %}
+      </dl>
+      {% if app.paused_state and app.paused_state.get('reason') %}
+      <div class="notice" style="margin-top:12px">
+        Automation paused: {{ app.paused_state.get('reason')|replace('_', ' ') }}.
+        Complete it manually in the browser, then use “Resume automation”.
+      </div>
+      {% endif %}
+      <div class="row" style="margin-top:12px">
+        {% if app.status in ['submitted', 'ready_for_manual'] %}
+        <form method="post" action="/applications/{{ app.id }}/confirm" class="row">
+          <input type="text" name="ref" placeholder="Confirmation / reference (optional)" style="max-width:260px">
+          <button class="btn primary small" type="submit">Mark submitted &amp; confirmed</button>
+        </form>
+        {% endif %}
+        {% if app.status == 'awaiting_approval' %}
+        <form method="post" action="/applications/{{ app.id }}/approve">
+          <button class="btn primary small" type="submit">Approve application</button>
+        </form>
+        <form method="post" action="/applications/{{ app.id }}/reject">
+          <button class="btn danger small" type="submit">Reject</button>
+        </form>
+        {% endif %}
+        {% if app.status == 'awaiting_human_verification' %}
+        <form method="post" action="/applications/{{ app.id }}/resume">
+          <button class="btn primary small" type="submit">Resume automation</button>
+        </form>
+        {% endif %}
+        {% if app.status in ['submitted', 'submission_confirmed'] %}
+        <form method="post" action="/applications/{{ app.id }}/interview">
+          <button class="btn small" type="submit">Interview received</button>
+        </form>
+        {% endif %}
+      </div>
+    </div>
+    {% endif %}
+
+    {% if approvals %}
+    <div class="card" style="margin-bottom:18px">
+      <h2>Questions for you</h2>
+      {% for approval in approvals %}
+      <div class="approval">
+        <p class="small">{{ approval.question }}</p>
+        <form method="post" action="/approvals/{{ approval.id }}/decide">
+          {% if approval.kind == 'answer' %}<input type="text" name="value" placeholder="Answer">{% endif %}
+          <button class="btn primary small" name="decision" value="approve">Approve</button>
+          <button class="btn danger small" name="decision" value="reject">Reject</button>
+        </form>
+      </div>
+      {% endfor %}
+    </div>
+    {% endif %}
+
+    <div class="card" style="margin-bottom:18px">
+      <h2>Match breakdown</h2>
+      {% if score %}
+      {% for label, value, weight in breakdown %}
+      <div style="margin-bottom:10px">
+        <div class="row between tiny"><span>{{ label }} <span class="muted">({{ weight }}%)</span></span><span class="mono">{{ "%.0f"|format(value * 100) }}%</span></div>
+        <div class="bar {{ 'good' if value >= 0.8 else ('warn' if value >= 0.5 else 'bad') }}"><span style="width: {{ (value * 100)|round(0) }}%"></span></div>
+      </div>
+      {% endfor %}
+      {% if score.blockers %}
+      <div class="notice bad" style="margin-top:12px">
+        <strong>Hard blockers</strong>
+        <ul style="margin:6px 0 0; padding-left:18px">{% for blocker in score.blockers %}<li>{{ blocker }}</li>{% endfor %}</ul>
+      </div>
+      {% endif %}
+      <details style="margin-top:12px">
+        <summary>Why it matched</summary>
+        <ul class="small" style="margin:8px 0 0; padding-left:18px">{% for reason in score.reasons %}<li>{{ reason }}</li>{% endfor %}</ul>
+      </details>
+      <p class="tiny muted" style="margin-top:10px">Model: {{ score.model }} · eligibility: {{ score.eligibility }} · version {{ score.score_version }}</p>
+      {% else %}
+      <div class="empty">This job has not been scored yet.</div>
+      {% endif %}
+    </div>
+
+    <div class="card">
+      <h2>Job description</h2>
+      <div class="job-desc">{{ job.description or 'No description stored.' }}</div>
+      <p class="tiny muted" style="margin:10px 0 0">Verification: {{ job.verification_note or 'not checked' }}</p>
+    </div>
+  </div>
+
+  <div>
+    <div class="card" style="margin-bottom:18px">
+      <h2>Documents</h2>
+      {% if documents %}
+      <table>
+        {% for doc in documents %}
+        <tr>
+          <td>{{ doc.kind|replace('_', ' ') }}<br><span class="tiny muted">{{ doc.format }} · <span class="chip {{ 'good' if doc.truthfulness == 'pass' else ('warn' if doc.truthfulness == 'warn' else 'bad') }}">{{ doc.truthfulness }}</span></span></td>
+          <td class="tiny">{{ doc.created_at|short_dt }}</td>
+          <td><a class="btn small" href="/downloads/{{ doc.id }}">Download</a></td>
+        </tr>
+        {% endfor %}
+      </table>
+      {% if truthfulness_notes %}
+      <div class="notice" style="margin-top:12px">
+        <strong>Truthfulness review</strong>
+        <ul style="margin:6px 0 0; padding-left:18px">{% for note in truthfulness_notes %}<li>{{ note }}</li>{% endfor %}</ul>
+      </div>
+      {% endif %}
+      {% else %}
+      <div class="empty">No documents generated yet.</div>
+      {% endif %}
+    </div>
+
+    <div class="card" style="margin-bottom:18px">
+      <h2>Listing facts</h2>
+      <dl class="kv">
+        <dt>Source</dt><dd>{{ job.source_key }}</dd>
+        <dt>Job ID</dt><dd class="mono">{{ job.source_job_id or '—' }}</dd>
+        <dt>Posted</dt><dd>{{ job.posted_at|short_dt or '—' }}</dd>
+        <dt>Deadline</dt><dd>{{ job.deadline|short_dt or '—' }}</dd>
+        <dt>Employment</dt><dd>{{ job.employment_type or '—' }}</dd>
+        <dt>Tags</dt><dd>{{ job.tags|join(', ') if job.tags else '—' }}</dd>
+        <dt>First seen</dt><dd>{{ job.first_seen_at|short_dt }}</dd>
+        <dt>Last seen</dt><dd>{{ job.last_seen_at|short_dt }}</dd>
+        <dt>HTTP</dt><dd>{{ job.http_status or '—' }}</dd>
+      </dl>
+      <div class="copybox" style="margin-top:12px">
+        <input type="text" readonly value="{{ job.url }}">
+        <button class="btn small" type="button" data-copy="{{ job.url }}">Copy URL</button>
+      </div>
+    </div>
+
+    {% if app %}
+    <div class="card">
+      <h2>History</h2>
+      <ul class="timeline">
+        {% for entry in app.status_history %}
+        <li><strong>{{ entry.status|replace('_', ' ') }}</strong><br><span class="tiny muted">{{ entry.at|short_dt }} · {{ entry.source or 'agent' }}{% if entry.note %} — {{ entry.note }}{% endif %}</span></li>
+        {% endfor %}
+      </ul>
+    </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

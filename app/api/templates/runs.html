@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block title %}Runs · Job Agent{% endblock %}
+{% block content %}
+<h1>Agent runs</h1>
+<p class="sub">Every pipeline execution is recorded, including dry runs and failures.</p>
+<div class="card">
+<table>
+  <tr><th>#</th><th>Started</th><th>Type</th><th>Mode</th><th>Status</th><th>Result</th><th>Duration</th></tr>
+  {% for run in runs %}
+  <tr>
+    <td class="mono">{{ run.id }}</td>
+    <td class="small">{{ run.started_at|short_dt }}</td>
+    <td class="small">{{ run.run_type }}</td>
+    <td><span class="chip {{ 'muted' if run.dry_run else 'bad' }}">{{ 'dry' if run.dry_run else 'live' }}</span></td>
+    <td><span class="chip {{ 'good' if run.status == 'completed' else ('bad' if run.status == 'failed' else 'warn') }}">{{ run.status }}</span></td>
+    <td class="small">
+      {% if run.stats %}
+      prepared {{ run.stats.get('prepared', 0) }} ·
+      auto {{ run.stats.get('automated_submitted', 0) }} ·
+      approvals {{ run.stats.get('awaiting_approval', 0) }} ·
+      manual {{ run.stats.get('manual_tasks', 0) }} ·
+      failed {{ run.stats.get('failed', 0) }}
+      {% else %}<span class="muted">—</span>{% endif %}
+      {% if run.error %}<br><span class="tiny" style="color:var(--bad)">{{ run.error }}</span>{% endif %}
+    </td>
+    <td class="small">{{ run.stats.get('duration_seconds', '—') if run.stats else '—' }}s</td>
+  </tr>
+  {% else %}
+  <tr><td colspan="7"><div class="empty">No runs yet.</div></td></tr>
+  {% endfor %}
+</table>
+</div>
+{% if last_report %}
+<div class="card" style="margin-top:18px">
+  <h2>Latest report</h2>
+  <p class="tiny muted mono">{{ last_report_path }}</p>
+  <pre class="text">{{ last_report }}</pre>
+</div>
+{% endif %}
+{% endblock %}

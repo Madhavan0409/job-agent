@@ -1,0 +1,80 @@
+[
+  {
+    "source_key": "fixture",
+    "title": "Generative AI Developer (Fresher)",
+    "company": "Northstar Labs (demo)",
+    "location": "Bengaluru, Karnataka, India",
+    "remote": false,
+    "employment_type": "Full-time",
+    "salary_text": "₹4.5–7 LPA",
+    "url": "https://example.com/demo-jobs/generative-ai-developer",
+    "description": "We are hiring a Generative AI Developer to build LLM-powered products. You will work with Python, LangChain and vector databases to ship retrieval-augmented generation (RAG) features. Responsibilities: build document ingestion and embedding pipelines, implement retrieval and evaluation, integrate LLM APIs, and write FastAPI services that expose the models to product teams. Requirements: 0-1 years of experience, bachelor's degree in computer science, computer applications or a related field (BCA/MCA welcome). Exposure to Python, REST APIs and SQL is required. Familiarity with embeddings, semantic search, prompt engineering and chatbot development is a strong plus. You will collaborate with data scientists and product managers in our Bengaluru office. This is a paid full-time role with structured mentorship for freshers.",
+    "posted_days_ago": 2,
+    "tags": ["Generative AI", "Python", "LangChain", "RAG"]
+  },
+  {
+    "source_key": "fixture",
+    "title": "Junior AI Engineer — Remote India",
+    "company": "Sahaj AI (demo)",
+    "location": "Remote, India",
+    "remote": true,
+    "employment_type": "Full-time",
+    "salary_text": "Not disclosed",
+    "url": "https://example.com/demo-jobs/junior-ai-engineer",
+    "description": "Join our applied AI team as a Junior AI Engineer. You will help build RAG assistants over internal documents, evaluate LLM outputs, and improve prompt templates. Our stack is Python, FastAPI, LangChain, embeddings and vector search. We care about clean code, tests and clear documentation. Requirements: fresher or up to 1 year of experience, any bachelor's degree, solid Python fundamentals, understanding of REST APIs and SQL, and curiosity about large language models. Nice to have: Power BI or dashboard experience for internal reporting, experience with scikit-learn, and familiarity with Git-based workflows. Fully remote within India, with quarterly in-person meetups in Bengaluru. Stipend/salary is paid; the range is shared during the interview process.",
+    "posted_days_ago": 4,
+    "tags": ["AI", "RAG", "FastAPI", "Remote"]
+  },
+  {
+    "source_key": "fixture",
+    "title": "Data Analyst (Entry Level)",
+    "company": "Metro Retail Insights (demo)",
+    "location": "Bengaluru, Karnataka, India",
+    "remote": false,
+    "employment_type": "Full-time",
+    "salary_text": "₹3.5–5 LPA",
+    "url": "https://example.com/demo-jobs/data-analyst",
+    "description": "We are looking for an entry-level Data Analyst to support our retail analytics team. You will write SQL queries, clean and model data, build Power BI dashboards and present findings to category managers. Requirements: bachelor's degree (any discipline), 0-2 years of experience, strong Excel and SQL skills, and hands-on experience with Power BI or a similar BI tool. Experience with Python (Pandas) for analysis is a plus. You will work from our Bengaluru office three days a week. Freshers with strong projects are encouraged to apply; please include a dashboard sample or GitHub link.",
+    "posted_days_ago": 6,
+    "tags": ["SQL", "Power BI", "Excel", "Data Analysis"]
+  },
+  {
+    "source_key": "fixture",
+    "title": "Python Developer — Backend APIs",
+    "company": "Kite Systems (demo)",
+    "location": "Bengaluru, Karnataka, India",
+    "remote": false,
+    "employment_type": "Full-time",
+    "salary_text": "₹4–6 LPA",
+    "url": "https://example.com/demo-jobs/python-developer",
+    "description": "Build and maintain backend services in Python. You will design REST APIs with FastAPI, write SQL queries against PostgreSQL, and integrate third-party services. Requirements: 1-2 years of experience with Python, familiarity with FastAPI or Flask, SQL, Git and basic testing. A computer applications or computer science degree is preferred. You will work with senior engineers who review your code and help you grow. This role is on-site in Bengaluru. Candidates with LLM or chatbot side projects are welcome; we run internal AI tooling experiments.",
+    "posted_days_ago": 9,
+    "tags": ["Python", "FastAPI", "SQL", "REST"]
+  },
+  {
+    "source_key": "fixture",
+    "title": "Senior Machine Learning Engineer",
+    "company": "DeepForge (demo)",
+    "location": "Bengaluru, Karnataka, India",
+    "remote": false,
+    "employment_type": "Full-time",
+    "salary_text": "₹25–40 LPA",
+    "url": "https://example.com/demo-jobs/senior-ml-engineer",
+    "description": "Lead the design of large-scale machine learning systems. You will own model architecture, distributed training, feature stores and production inference. Requirements: 6+ years of experience in machine learning engineering, a master's degree or PhD, deep knowledge of PyTorch, Kubernetes and MLOps. You will mentor a team of five engineers and set the technical roadmap. This is a senior individual contributor role reporting to the Head of AI.",
+    "posted_days_ago": 3,
+    "tags": ["Machine Learning", "PyTorch", "Senior"]
+  },
+  {
+    "source_key": "fixture",
+    "title": "AI Research Intern (Unpaid)",
+    "company": "Idea Garage (demo)",
+    "location": "Remote, USA only",
+    "remote": true,
+    "employment_type": "Internship",
+    "salary_text": "Unpaid",
+    "url": "https://example.com/demo-jobs/unpaid-ai-intern",
+    "description": "Unpaid research internship for students based in the United States. Work on generative AI experiments with our research team. This is a no stipend position requiring 20 hours per week. Applicants must be enrolled in a US university and authorised to work in the United States. You will read papers, run experiments and write summaries. We are looking for curiosity and strong writing skills.",
+    "posted_days_ago": 1,
+    "tags": ["Generative AI", "Internship", "Unpaid"]
+  }
+]

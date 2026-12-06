@@ -1,0 +1,149 @@
+# Discovery sources and per-platform automation policy.
+#
+# Only sources that publish a free, public API or RSS feed are queried
+# automatically. Sites whose terms prohibit scraping or automated
+# applications (Naukri, LinkedIn, Indeed, Internshala, Wellfound) are
+# NOT scraped: the agent generates pre-filled search links and manual
+# application handoffs instead. See docs/SECURITY.md.
+
+sources:
+  remotive:
+    name: "Remotive"
+    kind: "api"
+    enabled: true
+    endpoint: "https://remotive.com/api/remote-jobs"
+    params:
+      limit: 100
+    notes: "Public API. Remote roles only; location and category filtered locally."
+
+  jobicy:
+    name: "Jobicy"
+    kind: "api"
+    enabled: true
+    endpoint: "https://jobicy.com/api/v2/remote-jobs"
+    params:
+      count: 100
+      geo: "anywhere"
+    notes: "Public API for remote roles."
+
+  himalayas:
+    name: "Himalayas"
+    kind: "api"
+    enabled: true
+    endpoint: "https://himalayas.app/jobs/api"
+    params:
+      limit: 100
+    notes: "Public API for remote roles, includes location restrictions."
+
+  arbeitnow:
+    name: "Arbeitnow"
+    kind: "api"
+    enabled: true
+    endpoint: "https://www.arbeitnow.com/api/job-board-api"
+    params: {}
+    notes: "Free public API, mostly EU roles. Kept because some listings are remote-global."
+
+  weworkremotely:
+    name: "We Work Remotely"
+    kind: "rss"
+    enabled: true
+    endpoint: "https://weworkremotely.com/categories/remote-programming-jobs.rss"
+    params: {}
+    notes: "Public RSS feed."
+
+  remotive_rss:
+    name: "Remotive RSS"
+    kind: "rss"
+    enabled: false
+    endpoint: "https://remotive.com/remote-jobs/feed"
+    notes: "Alternative feed; disabled because the JSON API is richer."
+
+  custom_rss:
+    name: "Custom company feeds"
+    kind: "rss"
+    enabled: true
+    endpoint: ""              # add feeds in the list below
+    feeds:
+      - "https://weworkremotely.com/categories/remote-data-science-jobs.rss"
+    notes: "Add any company career-page RSS feed here."
+
+# Search links generated for manual review. These are plain URLs shaped
+# like a human search — no scraping, no automation, no login bypass.
+manual_search:
+  enabled: true
+  links:
+    - key: "naukri"
+      name: "Naukri"
+      url: "https://www.naukri.com/{slug}-jobs-in-bengaluru?k={query}&l=Bengaluru"
+      note: "Manual review. Naukri's terms prohibit automated applications."
+    - key: "linkedin"
+      name: "LinkedIn Jobs"
+      url: "https://www.linkedin.com/jobs/search/?keywords={query}&location=Bengaluru%2C%20Karnataka%2C%20India&f_TPR=r604800&f_E=2%2C3"
+      note: "Manual review. LinkedIn prohibits automated scraping and applications."
+    - key: "internshala"
+      name: "Internshala"
+      url: "https://internshala.com/internships/{slug}-internship-in-bengaluru"
+      note: "Manual review. Internshala prohibits automated applications."
+    - key: "wellfound"
+      name: "Wellfound"
+      url: "https://wellfound.com/role/r/{slug}?location=bengaluru"
+      note: "Manual review. Wellfound requires a human account session."
+    - key: "indeed"
+      name: "Indeed India"
+      url: "https://in.indeed.com/jobs?q={query}&l=Bengaluru%2C+Karnataka&fromage=7&explvl=entry_level"
+      note: "Manual review. Indeed's terms restrict automated access."
+    - key: "foundit"
+      name: "foundit (Monster India)"
+      url: "https://www.foundit.in/srp/results?query={query}&locations=Bengaluru"
+      note: "Manual review."
+
+# Per-domain automation policy. Anything not listed falls back to
+# `default`, which is manual-only. Changing this requires a human
+# decision and is recorded in the audit log.
+platform_policy:
+  default: "manual_only"          # manual_only | assisted | automated
+  domains:
+    "localhost":
+      automation: "automated"
+      reason: "Local ATS test harness used for end-to-end verification."
+    127.0.0.1:
+      automation: "automated"
+      reason: "Local ATS test harness used for end-to-end verification."
+    "naukri.com":
+      automation: "manual_only"
+      reason: "Terms prohibit automated applications; requires logged-in session."
+    "linkedin.com":
+      automation: "manual_only"
+      reason: "Terms prohibit scraping and automated applications."
+    "indeed.com":
+      automation: "manual_only"
+      reason: "Terms restrict automated access and applications."
+    "internshala.com":
+      automation: "manual_only"
+      reason: "Terms prohibit automated applications."
+    "wellfound.com":
+      automation: "manual_only"
+      reason: "Requires a human account session."
+    "remotive.com":
+      automation: "manual_only"
+      reason: "Applications go through the employer's own site."
+    "jobicy.com":
+      automation: "manual_only"
+      reason: "Applications go through the employer's own site."
+    "himalayas.app":
+      automation: "manual_only"
+      reason: "Applications go through the employer's own site."
+
+# Live submission is off until the operator explicitly opts in.
+live_submit:
+  enabled: false
+  authorized_domains: []          # e.g. ["careers.mycompany.com"]
+  require_human_approval: true
+  first_run_dry_run_only: true
+
+fetch:
+  user_agent: "JobAgent/1.0 (+personal job search; contact: cmadhavan38@gmail.com)"
+  timeout_seconds: 30
+  respect_robots_txt: true
+  max_page_bytes: 2000000
+  requests_per_second: 1.0        # be a polite citizen

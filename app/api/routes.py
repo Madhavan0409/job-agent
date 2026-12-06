@@ -1,0 +1,713 @@
+﻿"""FastAPI routes for the local dashboard and the ATS harness."""
+
+from __future__ import annotations
+
+import logging
+import threading
+import time
+import uuid
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
+
+from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, HTTPException, Request, UploadFile
+from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
+from fastapi.templating import Jinja2Templates
+from sqlalchemy import func, or_, select
+from sqlalchemy.orm import Session
+
+from app.apply.policy import decide_workflow
+from app.apply.runner import attempt_application
+from app.config import Settings, get_settings
+from app.db.base import get_session, healthcheck, session_scope
+from app.db.models import (
+    AgentRun,
+    ApplicationApproval,
+    ApplicationLog,
+    DiscoveredJob,
+    JobApplication,
+    JobMatchScore,
+    JobSource,
+    ResumeVersion,
+)
+from app.demo import ensure_harness_job, harness_status
+from app.discovery.manual_links import search_links
+from app.discovery.service import upsert_job
+from app.discovery.url_import import import_from_url
+from app.domain.llm import OllamaClient
+from app.domain.matching import run_matching
+from app.domain.profile import load_profile, sync_profile_to_db
+from app.domain.text import clean_text
+from app.materials.generator import generate_materials
+from app.pipeline import RunOptions, run_daily
+from app.tracking import service as tracking
+
+log = logging.getLogger(__name__)
+
+router = APIRouter()
+TEMPLATE_DIR = Path(__file__).parent / "templates"
+templates = Jinja2Templates(directory=str(TEMPLATE_DIR))
+
+_llm_cache: dict[str, Any] = {"at": 0.0, "value": "unknown"}
+_run_state: dict[str, Any] = {"running": False, "started_at": None}
+_run_lock = threading.Lock()
+
+
+# --------------------------------------------------------------------------
+# Template helpers
+# --------------------------------------------------------------------------
+def _chip(value: str | None) -> str:
+    mapping = {
+        "high_match": "good",
+        "approval_required": "warn",
+        "below_threshold": "muted",
+        "ready_for_manual": "warn",
+        "awaiting_approval": "warn",
+        "awaiting_human_verification": "warn",
+        "prepared": "",
+        "submitted": "good",
+        "submission_confirmed": "good",
+        "interview_scheduled": "good",
+        "failed": "bad",
+        "rejected": "muted",
+    }
+    return mapping.get(str(value), "muted")
+
+
+def _verify(value: str | None) -> str:
+    return {
+        "verified": "good",
+        "verified_feed": "good",
+        "expired": "bad",
+        "unverified": "warn",
+        "needs_review": "warn",
+        "demo": "muted",
+    }.get(str(value), "muted")
+
+
+def _short_dt(value: Any) -> str:
+    if value in (None, ""):
+        return "â€”"
+    if isinstance(value, str):
+        try:
+            value = datetime.fromisoformat(value.replace("Z", "+00:00"))
+        except ValueError:
+            return value[:16]
+    if isinstance(value, datetime):
+        return value.strftime("%d %b %H:%M")
+    return str(value)
+
+
+def _host(value: str | None) -> str:
+    from urllib.parse import urlparse
+
+    if not value:
+        return ""
+    return urlparse(value).netloc.replace("www.", "")
+
+
+templates.env.filters["chip"] = _chip
+templates.env.filters["verify"] = _verify
+templates.env.filters["short_dt"] = _short_dt
+templates.env.filters["host"] = _host
+
+
+def _model_status(settings: Settings) -> str:
+    if time.time() - float(_llm_cache["at"]) > 120:
+        status = OllamaClient(settings).status()
+        _llm_cache["value"] = (
+            f"{settings.ollama_model} ready" if status.available else f"{settings.ollama_model}: {status.reason}"
+        )
+        _llm_cache["at"] = time.time()
+    return str(_llm_cache["value"])
+
+
+def is_running() -> bool:
+    return bool(_run_state["running"])
+
+
+def _ctx(session: Session, request: Request, **extra: Any) -> dict[str, Any]:
+    settings = get_settings()
+    last_run = session.scalar(select(AgentRun).order_by(AgentRun.started_at.desc()).limit(1))
+    ctx: dict[str, Any] = {
+        "request": request,
+        "settings": settings,
+        "target": settings.daily_target,
+        "live_enabled": settings.live_submit_effective(),
+        "db_kind": "SQLite" if settings.db_url.startswith("sqlite") else "PostgreSQL",
+        "model_status": _model_status(settings),
+        "running": is_running(),
+        "last_run": last_run,
+        "msg": request.query_params.get("msg"),
+        "msg_type": request.query_params.get("msg_type", "info"),
+        "active": "",
+    }
+    ctx.update(extra)
+    return ctx
+
+
+def _active_profile(session: Session):
+    settings = get_settings()
+    profile = load_profile(settings)
+    row = sync_profile_to_db(session, profile, settings)
+    session.commit()
+    return row, profile
+
+
+def _latest_documents(session: Session, job_id: int) -> list[ResumeVersion]:
+    rows = session.scalars(
+        select(ResumeVersion).where(ResumeVersion.job_id == job_id).order_by(ResumeVersion.created_at.desc())
+    ).all()
+    seen: set[str] = set()
+    latest: list[ResumeVersion] = []
+    for row in rows:
+        if row.kind in seen:
+            continue
+        seen.add(row.kind)
+        latest.append(row)
+    order = {"resume": 0, "cover_letter": 1, "package": 2}
+    return sorted(latest, key=lambda r: order.get(r.kind, 9))
+
+
+def _redirect(url: str, msg: str = "", error: bool = False) -> RedirectResponse:
+    separator = "&" if "?" in url else "?"
+    if msg:
+        url = f"{url}{separator}msg={msg}" + ("&msg_type=error" if error else "")
+    return RedirectResponse(url, status_code=303)
+
+
+def render(request: Request, name: str, context: dict[str, Any] | None = None, **kwargs: Any):
+    """Starlette 1.x signature: TemplateResponse(request, name, context)."""
+    return templates.TemplateResponse(request, name, context or {}, **kwargs)
+
+
+# --------------------------------------------------------------------------
+# Dashboard
+# --------------------------------------------------------------------------
+@router.get("/")
+def dashboard(request: Request, session: Session = Depends(get_session)):
+    settings = get_settings()
+    stats = tracking.dashboard_stats(session, settings.daily_target)
+    today = datetime.now(timezone.utc).replace(hour=0, minute=0, second=0, microsecond=0, tzinfo=None)
+
+    prepared_today = int(
+        session.scalar(
+            select(func.count()).select_from(JobApplication).where(JobApplication.created_at >= today)
+        )
+        or 0
+    )
+    approvals = session.scalars(
+        select(ApplicationApproval).where(ApplicationApproval.status == "pending").order_by(ApplicationApproval.id.desc()).limit(8)
+    ).all()
+    manual_apps = session.scalars(
+        select(JobApplication).where(JobApplication.status == "ready_for_manual").order_by(JobApplication.match_score.desc()).limit(8)
+    ).all()
+    recent_apps = session.scalars(select(JobApplication).order_by(JobApplication.updated_at.desc()).limit(8)).all()
+    sources = session.scalars(select(JobSource).order_by(JobSource.name)).all()
+
+    return render(request, 
+        "dashboard.html",
+        _ctx(
+            session,
+            request,
+            active="dashboard",
+            stats=stats,
+            prepared_today=prepared_today,
+            progress_pct=min(100, round(prepared_today / max(1, settings.daily_target) * 100)),
+            approvals=approvals,
+            manual_apps=manual_apps,
+            recent_apps=recent_apps,
+            sources=sources,
+            search_links=search_links(settings, limit_per_site=2),
+            now=datetime.now().strftime("%d %B %Y, %H:%M"),
+        ),
+    )
+
+
+# --------------------------------------------------------------------------
+# Jobs
+# --------------------------------------------------------------------------
+@router.get("/jobs")
+def jobs(
+    request: Request,
+    q: str = "",
+    band: str = "",
+    state: str = "active",
+    session: Session = Depends(get_session),
+):
+    profile_row, _ = _active_profile(session)
+    stmt = (
+        select(DiscoveredJob, JobMatchScore)
+        .outerjoin(
+            JobMatchScore,
+            (JobMatchScore.job_id == DiscoveredJob.id)
+            & (JobMatchScore.profile_id == profile_row.id)
+            & (JobMatchScore.score_version == "v1"),
+        )
+        .order_by(JobMatchScore.total_score.desc().nullslast(), DiscoveredJob.first_seen_at.desc())
+        .limit(300)
+    )
+    if state == "active":
+        stmt = stmt.where(DiscoveredJob.is_active.is_(True))
+    elif state == "expired":
+        stmt = stmt.where(DiscoveredJob.is_active.is_(False))
+    if q:
+        pattern = f"%{q.lower()}%"
+        stmt = stmt.where(
+            or_(
+                func.lower(DiscoveredJob.title).like(pattern),
+                func.lower(DiscoveredJob.company).like(pattern),
+                func.lower(DiscoveredJob.description).like(pattern),
+            )
+        )
+    if band == "high":
+        stmt = stmt.where(JobMatchScore.total_score >= 85)
+    elif band == "approval":
+        stmt = stmt.where(JobMatchScore.total_score >= 70, JobMatchScore.total_score < 85)
+    elif band == "low":
+        stmt = stmt.where(or_(JobMatchScore.total_score < 70, JobMatchScore.id.is_(None)))
+
+    rows = [{"job": job, "score": score} for job, score in session.execute(stmt).all()]
+    return render(request, 
+        "jobs.html",
+        _ctx(session, request, active="jobs", rows=rows, total=len(rows), q=q, band=band, state=state),
+    )
+
+
+@router.post("/jobs/seed-demo")
+def seed_demo(request: Request, session: Session = Depends(get_session)):
+    from app.demo import seed_fixture_jobs
+
+    created = seed_fixture_jobs(session)
+    profile_row, profile = _active_profile(session)
+    run_matching(session, profile_row, profile, get_settings())
+    return _redirect("/jobs", f"Seeded {created} demo listing(s) and scored them." if created else "Demo listings already present.")
+
+
+@router.get("/jobs/{job_id}")
+def job_detail(job_id: int, request: Request, session: Session = Depends(get_session)):
+    job = session.get(DiscoveredJob, job_id)
+    if job is None:
+        raise HTTPException(status_code=404, detail="Job not found")
+
+    profile_row, profile = _active_profile(session)
+    score = session.scalar(
+        select(JobMatchScore)
+        .where(JobMatchScore.job_id == job.id, JobMatchScore.profile_id == profile_row.id)
+        .order_by(JobMatchScore.computed_at.desc())
+        .limit(1)
+    )
+    app = tracking.find_application(session, job.id, profile_row.id)
+    approvals = (
+        session.scalars(select(ApplicationApproval).where(ApplicationApproval.application_id == app.id, ApplicationApproval.status == "pending")).all()
+        if app
+        else []
+    )
+    documents = _latest_documents(session, job.id)
+    weights = settings_weights()
+
+    breakdown = [
+        ("Technical skills", score.skills_score, weights["skills"]),
+        ("Education", score.education_score, weights["education"]),
+        ("Experience eligibility", score.experience_score, weights["experience"]),
+        ("Projects", score.projects_score, weights["projects"]),
+        ("Location & type", score.location_score, weights["location"]),
+        ("Opportunity quality", score.opportunity_score, weights["opportunity"]),
+    ] if score else []
+
+    notes: list[str] = []
+    for doc in documents:
+        for note in doc.truthfulness_notes or []:
+            if note not in notes:
+                notes.append(note)
+
+    return render(request, 
+        "job_detail.html",
+        _ctx(
+            session,
+            request,
+            active="jobs",
+            job=job,
+            score=score,
+            app=app,
+            approvals=approvals,
+            documents=documents,
+            breakdown=breakdown,
+            truthfulness_notes=notes,
+        ),
+    )
+
+
+def settings_weights() -> dict[str, int]:
+    prefs = get_settings().preferences.get("weights") or {}
+    return {key: int(round(float(value) * 100)) for key, value in prefs.items()}
+
+
+@router.post("/jobs/{job_id}/score")
+def score_job_route(job_id: int, session: Session = Depends(get_session)):
+    job = session.get(DiscoveredJob, job_id)
+    if job is None:
+        raise HTTPException(404, "Job not found")
+    profile_row, profile = _active_profile(session)
+    run_matching(session, profile_row, profile, get_settings(), only_job_ids=[job.id])
+    return _redirect(f"/jobs/{job.id}", "Job re-scored.")
+
+
+# --------------------------------------------------------------------------
+# Applications & approvals
+# --------------------------------------------------------------------------
+@router.get("/applications")
+def applications(request: Request, session: Session = Depends(get_session)):
+    rows = session.scalars(select(JobApplication).order_by(JobApplication.updated_at.desc()).limit(300)).all()
+    return render(request, "applications.html", _ctx(session, request, active="applications", rows=rows))
+
+
+@router.post("/approvals/{approval_id}/decide")
+def decide_approval(
+    approval_id: int,
+    decision: str = Form(...),
+    value: str = Form(""),
+    session: Session = Depends(get_session),
+):
+    approval = session.get(ApplicationApproval, approval_id)
+    if approval is None:
+        raise HTTPException(404, "Approval not found")
+    application = session.get(JobApplication, approval.application_id)
+    approved = decision == "approve"
+
+    if approved and value and approval.field_name:
+        state = dict(application.paused_state or {})
+        answers = dict(state.get("approved_answers") or {})
+        answers[approval.field_name] = value
+        state["approved_answers"] = answers
+        application.paused_state = state
+
+    tracking.decide_approval(session, approval, approved, note=value, decided_by="dashboard")
+
+    if application:
+        if approval.kind == "confirm" and approved:
+            tracking.confirm_submission(session, application, ref=value, by="dashboard")
+        elif approval.kind == "submit":
+            if approved:
+                try:
+                    tracking.transition(session, application, "ready_for_manual" if application.workflow == "manual" else "prepared", note="Approved in dashboard")
+                except tracking.TransitionError:
+                    pass
+            else:
+                try:
+                    tracking.transition(session, application, "rejected", note="Rejected in dashboard")
+                except tracking.TransitionError:
+                    pass
+        remaining = session.scalars(
+            select(ApplicationApproval).where(
+                ApplicationApproval.application_id == application.id,
+                ApplicationApproval.status == "pending",
+            )
+        ).all()
+        if not remaining and application.status == "awaiting_approval":
+            try:
+                tracking.transition(
+                    session,
+                    application,
+                    "ready_for_manual" if application.workflow == "manual" else "prepared",
+                    note="All questions answered",
+                )
+            except tracking.TransitionError:
+                pass
+
+    session.commit()
+    return _redirect(f"/jobs/{application.job_id}" if application else "/")
+
+
+@router.post("/applications/{application_id}/approve")
+def approve_application(application_id: int, session: Session = Depends(get_session)):
+    application = session.get(JobApplication, application_id)
+    if application is None:
+        raise HTTPException(404, "Application not found")
+    for approval in session.scalars(
+        select(ApplicationApproval).where(ApplicationApproval.application_id == application.id, ApplicationApproval.status == "pending")
+    ).all():
+        tracking.decide_approval(session, approval, True, note="bulk approve", decided_by="dashboard")
+    if application.status == "awaiting_approval":
+        tracking.transition(session, application, "ready_for_manual" if application.workflow == "manual" else "prepared", note="Approved in dashboard")
+    session.commit()
+    return _redirect(f"/jobs/{application.job_id}", "Application approved.")
+
+
+@router.post("/applications/{application_id}/reject")
+def reject_application(application_id: int, session: Session = Depends(get_session)):
+    application = session.get(JobApplication, application_id)
+    if application is None:
+        raise HTTPException(404, "Application not found")
+    tracking.transition(session, application, "rejected", note="Rejected in dashboard")
+    session.commit()
+    return _redirect(f"/jobs/{application.job_id}", "Application rejected.")
+
+
+@router.post("/applications/{application_id}/confirm")
+def confirm_application(
+    application_id: int,
+    ref: str = Form(""),
+    session: Session = Depends(get_session),
+):
+    application = session.get(JobApplication, application_id)
+    if application is None:
+        raise HTTPException(404, "Application not found")
+    if application.status == "prepared":
+        tracking.record_submission(session, application, confirmation_ref=ref or "manual", confirmation_text="Confirmed manually in dashboard.")
+    tracking.confirm_submission(session, application, ref=ref, by="dashboard")
+    session.commit()
+    return _redirect(f"/jobs/{application.job_id}", "Submission confirmed.")
+
+
+@router.post("/applications/{application_id}/interview")
+def interview(application_id: int, session: Session = Depends(get_session)):
+    application = session.get(JobApplication, application_id)
+    if application is None:
+        raise HTTPException(404, "Application not found")
+    try:
+        tracking.set_interview(session, application, note="Marked from dashboard")
+    except tracking.TransitionError as exc:
+        session.rollback()
+        return _redirect(f"/jobs/{application.job_id}", str(exc), error=True)
+    session.commit()
+    return _redirect(f"/jobs/{application.job_id}", "Interview recorded.")
+
+
+@router.post("/applications/{application_id}/resume")
+def resume_automation(application_id: int, session: Session = Depends(get_session)):
+    application = session.get(JobApplication, application_id)
+    if application is None:
+        raise HTTPException(404, "Application not found")
+    job = application.job
+    profile_row, profile = _active_profile(session)
+    score = session.scalar(
+        select(JobMatchScore).where(JobMatchScore.job_id == job.id, JobMatchScore.profile_id == profile_row.id).limit(1)
+    )
+    if score is None:
+        return _redirect(f"/jobs/{job.id}", "No score available; re-score first.", error=True)
+
+    generated = generate_materials(session, job, profile_row.id, profile, score, get_settings())
+    decision = decide_workflow(job.url, score.total_score, score.eligibility, job.verification_status, get_settings())
+    if not decision.can_submit:
+        return _redirect(f"/jobs/{job.id}", f"Automation not allowed: {decision.reason}", error=True)
+
+    outcome = attempt_application(
+        session,
+        application,
+        generated.answers,
+        decision,
+        generated.resume.file_path if generated.resume else None,
+        allow_submit=get_settings().live_submit_effective() or "127.0.0.1" in job.url or "localhost" in job.url,
+        settings=get_settings(),
+        score=score,
+    )
+    session.commit()
+    return _redirect(f"/jobs/{job.id}", f"Automation resumed: {outcome.status} â€” {outcome.message}", error=outcome.status in {"error", "unknown_fields"})
+
+
+# --------------------------------------------------------------------------
+# Downloads, runs, activity
+# --------------------------------------------------------------------------
+@router.get("/downloads/{document_id}")
+def download(document_id: int, session: Session = Depends(get_session)):
+    document = session.get(ResumeVersion, document_id)
+    if document is None:
+        raise HTTPException(404, "Document not found")
+    path = Path(document.file_path)
+    settings = get_settings()
+    try:
+        path.resolve().relative_to(settings.data_dir.resolve())
+    except ValueError:
+        raise HTTPException(403, "Document is outside the agent data directory")
+    if not path.exists():
+        raise HTTPException(404, "File missing on disk")
+    media = {
+        ".pdf": "application/pdf",
+        ".docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        ".md": "text/markdown",
+        ".html": "text/html",
+    }.get(path.suffix.lower(), "application/octet-stream")
+    return FileResponse(str(path), filename=path.name, media_type=media)
+
+
+@router.get("/runs")
+def runs(request: Request, session: Session = Depends(get_session)):
+    rows = session.scalars(select(AgentRun).order_by(AgentRun.started_at.desc()).limit(50)).all()
+    last_report = ""
+    last_report_path = ""
+    if rows and rows[0].report_path and Path(rows[0].report_path).exists():
+        last_report_path = rows[0].report_path
+        last_report = Path(rows[0].report_path).read_text(encoding="utf-8")[-6000:]
+    return render(request, 
+        "runs.html", _ctx(session, request, active="runs", runs=rows, last_report=last_report, last_report_path=last_report_path)
+    )
+
+
+@router.get("/activity")
+def activity(request: Request, session: Session = Depends(get_session)):
+    entries = session.scalars(select(ApplicationLog).order_by(ApplicationLog.created_at.desc()).limit(150)).all()
+    return render(request, "activity.html", _ctx(session, request, active="activity", entries=entries))
+
+
+@router.post("/run/daily")
+def trigger_run(background: BackgroundTasks, request: Request):
+    settings = get_settings()
+    if is_running():
+        return _redirect("/", "A run is already in progress.")
+
+    def job() -> None:
+        with _run_lock:
+            _run_state["running"] = True
+            _run_state["started_at"] = datetime.now()
+        try:
+            with session_scope() as session:
+                run_daily(
+                    session,
+                    get_settings(),
+                    RunOptions(discover=True, dry_run=not settings.live_submit_effective()),
+                )
+        except Exception:  # noqa: BLE001
+            log.exception("Background daily run failed")
+        finally:
+            _run_state["running"] = False
+
+    background.add_task(job)
+    return _redirect("/", "Daily run started. Refresh in a minute.")
+
+
+# --------------------------------------------------------------------------
+# Import
+# --------------------------------------------------------------------------
+@router.get("/import")
+def import_page(request: Request, session: Session = Depends(get_session)):
+    return render(request, "import.html", _ctx(session, request, active="import", result=None, url=""))
+
+
+@router.post("/import")
+def import_submit(request: Request, url: str = Form(...), session: Session = Depends(get_session)):
+    result = import_from_url(url, get_settings())
+    job_id = None
+    if result.ok and result.job:
+        row, _created = upsert_job(session, result.job, verification_status=result.verification, note=result.message)
+        session.commit()
+        profile_row, profile = _active_profile(session)
+        run_matching(session, profile_row, profile, get_settings(), only_job_ids=[row.id])
+        job_id = row.id
+        return _redirect(f"/jobs/{job_id}", "Job imported and scored.")
+    return render(request, 
+        "import.html",
+        _ctx(
+            session,
+            request,
+            active="import",
+            url=url,
+            result={"ok": result.ok, "message": result.message, "job_id": job_id},
+        ),
+    )
+
+
+# --------------------------------------------------------------------------
+# ATS harness (local test target)
+# --------------------------------------------------------------------------
+@router.get("/harness/{job_id}")
+def harness(job_id: int, request: Request, captcha: int = 0, closed: int = 0, session: Session = Depends(get_session)):
+    job = session.get(DiscoveredJob, job_id)
+    if job is None:
+        raise HTTPException(404, "Harness job not found. Run `python -m app.cli demo` first.")
+    return render(request, 
+        "harness.html",
+        {"request": request, "job": job, "captcha": bool(captcha), "closed": bool(closed)},
+    )
+
+
+@router.post("/harness/{job_id}/submit")
+async def harness_submit(
+    job_id: int,
+    request: Request,
+    full_name: str = Form(""),
+    email: str = Form(""),
+    phone: str = Form(""),
+    location: str = Form(""),
+    total_experience: str = Form(""),
+    current_company: str = Form(""),
+    notice_period: str = Form(""),
+    expected_ctc: str = Form(""),
+    linkedin: str = Form(""),
+    github: str = Form(""),
+    why_this_company: str = Form(""),
+    privacy: str = Form(""),
+    resume: UploadFile | None = File(None),
+    session: Session = Depends(get_session),
+):
+    job = session.get(DiscoveredJob, job_id)
+    if job is None:
+        raise HTTPException(404, "Harness job not found")
+
+    missing = [
+        name
+        for name, value in {
+            "full_name": full_name,
+            "email": email,
+            "total_experience": total_experience,
+            "resume": resume.filename if resume else "",
+        }.items()
+        if not str(value).strip()
+    ]
+    if missing:
+        return render(request, 
+            "harness.html",
+            {"request": request, "job": job, "captcha": False, "closed": False, "error": f"Missing required fields: {', '.join(missing)}"},
+            status_code=400,
+        )
+
+    reference = f"HARNESS-{job.id}-{uuid.uuid4().hex[:6].upper()}"
+    log.info(
+        "Harness submission %s for job %s (%s, %s, exp=%s, file=%s)",
+        reference, job.id, clean_text(full_name), clean_text(email), total_experience, resume.filename if resume else "-",
+    )
+    return render(request, "harness_success.html", {"request": request, "job": job, "reference": reference})
+
+
+# --------------------------------------------------------------------------
+# JSON API + health
+# --------------------------------------------------------------------------
+@router.get("/health")
+def health():
+    settings = get_settings()
+    status = OllamaClient(settings).status(refresh=True)
+    return JSONResponse(
+        {
+            "ok": healthcheck(),
+            "database": "sqlite" if settings.db_url.startswith("sqlite") else "postgres",
+            "llm": {"available": status.available, "reason": status.reason, "models": status.models, "free_ram_mb": status.free_ram_mb},
+            "live_submit": settings.live_submit_effective(),
+            "daily_target": settings.daily_target,
+        }
+    )
+
+
+@router.get("/api/stats")
+def api_stats(session: Session = Depends(get_session)):
+    return tracking.dashboard_stats(session, get_settings().daily_target)
+
+
+@router.get("/api/jobs")
+def api_jobs(limit: int = 50, session: Session = Depends(get_session)):
+    rows = session.scalars(
+        select(DiscoveredJob).where(DiscoveredJob.is_active.is_(True)).order_by(DiscoveredJob.first_seen_at.desc()).limit(min(limit, 200))
+    ).all()
+    return [
+        {
+            "id": job.id,
+            "title": job.title,
+            "company": job.company,
+            "location": job.location,
+            "url": job.url,
+            "source": job.source_key,
+            "verification": job.verification_status,
+            "posted_at": job.posted_at.isoformat() if job.posted_at else None,
+            "score": job.scores[0].total_score if job.scores else None,
+        }
+        for job in rows
+    ]

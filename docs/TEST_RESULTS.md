@@ -1,0 +1,134 @@
+# Test results
+
+Measured on 6 December 2026 on the development machine:
+
+| | |
+|---|---|
+| OS | Windows 11 |
+| CPU / RAM | Intel Core i5, 11.9 GB reported (8 GB target class) |
+| Python | 3.14.5 |
+| Node (for Playwright) | 24.22.1 |
+| Browser | Playwright Chromium 1255 |
+| Database | SQLite |
+| LLM | Ollama `qwen2.5:3b` available, disabled for deterministic runs |
+
+## Automated suite
+
+```powershell
+python -m pytest -q
+```
+
+```text
+40 passed, 13 warnings in 35.41s
+```
+
+The 13 warnings are a `langsmith` deprecation notice from the installed LangChain dependency, not from this project.
+
+### What is covered
+
+| File | Tests | What is asserted |
+|---|---:|---|
+| `tests/test_scoring.py` | 15 | Weights sum to 1.0; strong GenAI match is high; senior role rejected; unpaid/foreign role rejected; B.Tech-only requirement blocked; unrelated role scores low; band boundaries; experience parser; no invented skills. |
+| `tests/test_tracking.py` | 7 | Application starts `matched`; invalid transitions refused; submission without evidence is **not** marked submitted; evidence path reaches `submitted` then `submission_confirmed`; manual confirmation; interview cannot skip confirmation; approvals are logged. |
+| `tests/test_materials.py` | 7 | Profile is the only source; invented years/metrics/emails are flagged; clean profile text passes; salary/legal/consent/demographic fields require approval; phone is never invented. |
+| `tests/test_api.py` | 7 | Dashboard renders; `/health` reports LLM and live state; demo seeding then job browsing; job detail and 404; import page; unknown route; stats endpoint. |
+| `tests/test_apply_e2e.py` | 4 | Full Playwright submission to the local harness with confirmation; CAPTCHA pauses instead of bypassing; missing resume is refused; dry-run fills but never submits. |
+
+### End-to-end detail
+
+The browser tests start the real FastAPI app in a background thread on a free loopback port and drive the real harness page with Playwright Chromium.
+
+1. **`test_automated_submission_with_confirmation`**
+   - creates a harness job and an application;
+   - generates resume/cover/package;
+   - injects one human-approved free-text answer;
+   - fills 9 fields, uploads the resume;
+   - clicks Submit, detects the “Thank you for applying” page;
+   - asserts status `submitted`, non-empty reference, confirmation text, and a pending `confirm` approval.
+2. **`test_captcha_pauses_instead_of_bypassing`**
+   - opens `/harness/<id>?captcha=1`;
+   - asserts `blocked_captcha`, status `awaiting_human_verification`, no submission, and a `verification` approval.
+3. **`test_runner_refuses_without_resume`**
+   - asserts the runner cannot claim a submission without a resume file.
+4. **`test_dry_run_never_clicks_submit`**
+   - asserts `dry_run` status and “Nothing was submitted”.
+
+The harness is labelled in the UI: **“LOCAL ATS TEST HARNESS … No real company is involved.”** No third-party form was contacted during tests.
+
+## Live discovery smoke test
+
+```powershell
+python -m app.cli run-daily --no-pdf --target 6 --max-prepare 6 --verify-top 4
+```
+
+| Metric | Result |
+|---|---:|
+| Sources responded | Remotive, Jobicy, Himalayas, Arbeitnow, We Work Remotely, custom RSS |
+| Listings fetched | 395 |
+| New stored | 375 |
+| Updated | 20 |
+| Scored | 375 |
+| High match (≥85) | 0 |
+| Approval band (70–84) | 0 |
+| Low (<70) | 90 |
+| Hard-rejected | 285 |
+| Prepared | 0 |
+| Duration | 22.5 s |
+
+This is the correct outcome for a Bengaluru fresher against global remote feeds. The highest live score was **63.2** for a German-language GenAI role in Munich. No application was forced. This result is also documented in the README rather than hidden.
+
+### Source observations
+
+- Arbeitnow returned mostly EU on-site roles; many were location-ineligible.
+- Jobicy and Himalayas returned remote roles, often senior or restricted to other regions.
+- Remotive reported `empty` on this run (valid API response, no matching category payload).
+- One custom RSS URL returned an empty document and was logged as a parse error; it did not stop the run.
+- We Work Remotely returned 25 listings.
+
+## Demo fixture run
+
+```powershell
+python -m app.cli seed-demo
+python -m app.cli run-daily --no-discover --target 6 --max-prepare 6 --verify-top 0
+```
+
+- 6 labelled fixtures loaded, 5 eligible after hard rules.
+- Materials generated for 5; 1 fell into the approval band (82.7).
+- 0 automated submissions (dry run).
+- Reports written for each run.
+
+The fixture listings are explicitly marked `demo` / `DEMO FIXTURE — synthetic listing, not a real opening` in the database, dashboard and package.
+
+## Screenshot verification
+
+All screenshots in `docs/screenshots/` were captured from the running app at 2× device scale:
+
+| File | Page |
+|---|---|
+| `dashboard.png` | Live + demo data, approvals, source health, manual links |
+| `jobs.png` | Scored listing table with demo and live rows |
+| `job-detail.png` | Score breakdown, documents, approvals, history |
+| `applications.png` | Tracked applications and statuses |
+| `runs.png` | Run history and the latest Markdown report |
+| `ats-harness.png` | The local, clearly labelled ATS form |
+
+Each was opened once and checked for layout, clipping and readable text.
+
+## What is not tested (by design)
+
+- **Real third-party submissions.** No Naukri, LinkedIn, Indeed, Internshala, Wellfound, Workday, Greenhouse or Lever submission was attempted. Their terms and the live-submission allow-list both forbid it in the default configuration.
+- **CAPTCHA solving / OTP / MFA.** Deliberately unsupported.
+- **Every possible ATS layout.** The generic adapter is tested against the local harness; complex forms fall back to manual.
+- **Long-running scheduler behaviour.** The Task Scheduler script was inspected and the daily command was run manually; multi-day unattended operation was not simulated.
+- **Ollama output quality.** The LLM path is optional; deterministic tests run with Ollama unreachable to prove graceful fallback.
+- **Email delivery.** SMTP is optional and was not configured.
+
+## Reproduce
+
+```powershell
+python -m app.cli init-db
+python -m pytest -q
+python -m app.cli demo
+```
+
+`pytest` uses a temporary data directory and sets `AGENT_LIVE_SUBMIT=0`; it cannot touch real runtime data or submit to a third party.

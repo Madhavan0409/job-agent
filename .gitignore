@@ -1,0 +1,39 @@
+# Secrets and local state
+.env
+.env.*
+!.env.example
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+/data/
+/documents/
+/logs/
+/screenshots/
+/cookies/
+/browser/
+*.log
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.egg-info/
+build/
+dist/
+
+# Node / editors
+node_modules/
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Generated artefacts that may contain personal data
+*.pdf
+*.docx
+!docs/screenshots/*.png

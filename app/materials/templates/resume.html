@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>{{ profile.full_name }} — Resume</title>
+<style>
+  @page { size: A4; margin: 16mm 16mm 14mm 16mm; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; color: #1b2430;
+    font-family: "Segoe UI", "Calibri", "Helvetica Neue", Arial, sans-serif;
+    font-size: 10.4pt; line-height: 1.45;
+  }
+  header { border-bottom: 2.5px solid #0f5c72; padding-bottom: 8px; margin-bottom: 12px; }
+  h1 { margin: 0 0 2px; font-size: 22pt; letter-spacing: .2px; color: #0b2b36; }
+  .headline { font-size: 10.6pt; color: #0f5c72; font-weight: 600; margin-bottom: 5px; }
+  .contact { font-size: 9.2pt; color: #40515f; }
+  .contact span:not(:last-child)::after { content: "  ·  "; color: #9fb3bd; }
+  a { color: #0f5c72; text-decoration: none; }
+  h2 {
+    font-size: 10.8pt; text-transform: uppercase; letter-spacing: .9px;
+    color: #0f5c72; margin: 14px 0 5px; padding-bottom: 2px;
+    border-bottom: 1px solid #d7e3e8;
+  }
+  p { margin: 0 0 6px; }
+  ul { margin: 3px 0 0; padding-left: 16px; }
+  li { margin-bottom: 2px; }
+  .row { display: flex; justify-content: space-between; gap: 12px; }
+  .role { font-weight: 700; color: #132733; }
+  .org { color: #3d5560; }
+  .when { color: #5c7480; font-size: 9.2pt; white-space: nowrap; }
+  .stack { color: #4a6470; font-size: 9.3pt; font-style: italic; margin: 1px 0 2px; }
+  .skills { margin: 0; }
+  .skills .group { margin-bottom: 4px; }
+  .skills .label { font-weight: 700; color: #132733; }
+  .job-target { background: #f2f8fa; border-left: 3px solid #0f5c72; padding: 6px 9px; font-size: 9.6pt; margin-bottom: 4px; }
+  .muted { color: #5c7480; font-size: 9.4pt; }
+  .footer { margin-top: 12px; font-size: 8.4pt; color: #8399a3; }
+</style>
+</head>
+<body>
+<header>
+  <h1>{{ profile.full_name }}</h1>
+  <div class="headline">{{ headline }}</div>
+  <div class="contact">
+    <span>{{ profile.location }}</span>
+    <span><a href="mailto:{{ profile.email }}">{{ profile.email }}</a></span>
+    {% if profile.phone %}<span>{{ profile.phone }}</span>{% endif %}
+    {% if links.github %}<span><a href="{{ links.github }}">{{ links.github | replace('https://', '') }}</a></span>{% endif %}
+    {% if links.linkedin %}<span><a href="{{ links.linkedin }}">LinkedIn</a></span>{% endif %}
+    {% if links.portfolio %}<span><a href="{{ links.portfolio }}">Portfolio</a></span>{% endif %}
+  </div>
+</header>
+
+{% if job %}
+<div class="job-target">
+  <strong>Target role:</strong> {{ job.title }}{% if job.company %} · {{ job.company }}{% endif %}
+  {% if matched_skills %}<br><strong>Relevant strengths:</strong> {{ matched_skills | join(', ') }}{% endif %}
+</div>
+{% endif %}
+
+<h2>Profile</h2>
+<p>{{ summary }}</p>
+
+<h2>Technical Skills</h2>
+<div class="skills">
+  <div class="group"><span class="label">Core:</span> {{ core_skills | join(', ') }}</div>
+  {% if working_skills %}<div class="group"><span class="label">Also used:</span> {{ working_skills | join(', ') }}</div>{% endif %}
+  {% if soft_skills %}<div class="group"><span class="label">Working style:</span> {{ soft_skills | join(', ') }}</div>{% endif %}
+</div>
+
+{% if internships %}
+<h2>Training &amp; Internship</h2>
+{% for role in internships %}
+<div class="row">
+  <div>
+    <div class="role">{{ role.role }}</div>
+    <div class="org">{{ role.company }}</div>
+  </div>
+  <div class="when">{{ role.period }}</div>
+</div>
+<ul>
+  {% for bullet in role.highlights %}<li>{{ bullet }}</li>{% endfor %}
+</ul>
+{% endfor %}
+{% endif %}
+
+<h2>Projects</h2>
+{% for project in projects %}
+<div class="row">
+  <div class="role">{{ project.name }}</div>
+  {% if project.url %}<div class="when"><a href="{{ project.url }}">Link</a></div>{% endif %}
+</div>
+{% if project.stack %}<div class="stack">{{ project.stack | join(' · ') }}</div>{% endif %}
+<p>{{ project.summary }}</p>
+<ul>
+  {% for bullet in project.highlights %}<li>{{ bullet }}</li>{% endfor %}
+</ul>
+{% endfor %}
+
+<h2>Education</h2>
+{% for edu in education %}
+<div class="row">
+  <div>
+    <div class="role">{{ edu.degree }}</div>
+    <div class="org">{{ edu.institution }}{% if edu.location %} · {{ edu.location }}{% endif %}</div>
+  </div>
+  <div class="when">{{ edu.status }}{% if edu.year %} · {{ edu.year }}{% endif %}</div>
+</div>
+{% endfor %}
+
+<h2>Additional</h2>
+<p class="muted">
+  Languages: {{ languages | join(', ') }}.
+  {% if profile.links.github %}GitHub: {{ profile.links.github }}{% endif %}
+</p>
+
+<div class="footer">Generated for {{ job.title if job else 'job applications' }} · facts sourced from the candidate profile.</div>
+</body>
+</html>

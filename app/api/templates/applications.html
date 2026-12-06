@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}Applications · Job Agent{% endblock %}
+{% block content %}
+<h1>Applications</h1>
+<p class="sub">{{ rows|length }} application(s). “Submitted” only appears with confirmation evidence; confirm manually to close the loop.</p>
+<div class="card">
+<table>
+  <tr><th>Role</th><th>Score</th><th>Workflow</th><th>Status</th><th>Updated</th><th></th></tr>
+  {% for app in rows %}
+  <tr>
+    <td><a href="/jobs/{{ app.job_id }}"><strong>{{ app.job.title[:55] }}</strong></a><br><span class="tiny muted">{{ app.job.company }}</span></td>
+    <td class="score {{ 'hi' if app.match_score >= 85 else 'mid' }}">{{ "%.1f"|format(app.match_score) }}</td>
+    <td class="small">{{ app.workflow }}</td>
+    <td><span class="chip {{ app.status|chip }}">{{ app.status|replace('_', ' ') }}</span></td>
+    <td class="tiny muted">{{ app.updated_at|short_dt }}</td>
+    <td class="row">
+      <a class="btn small" href="/jobs/{{ app.job_id }}">Open</a>
+      <a class="btn small" href="{{ app.job.url }}" target="_blank" rel="noopener noreferrer">Apply ↗</a>
+    </td>
+  </tr>
+  {% else %}
+  <tr><td colspan="6"><div class="empty">No applications yet.</div></td></tr>
+  {% endfor %}
+</table>
+</div>
+{% endblock %}

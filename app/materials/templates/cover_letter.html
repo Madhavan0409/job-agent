@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Cover letter — {{ profile.full_name }}</title>
+<style>
+  @page { size: A4; margin: 20mm 20mm 18mm 20mm; }
+  body {
+    margin: 0; color: #1c2733; font-size: 10.8pt; line-height: 1.55;
+    font-family: "Segoe UI", "Calibri", "Helvetica Neue", Arial, sans-serif;
+  }
+  .sender { border-bottom: 2px solid #0f5c72; padding-bottom: 8px; margin-bottom: 18px; }
+  .name { font-size: 17pt; font-weight: 700; color: #0b2b36; letter-spacing: .2px; }
+  .contact { font-size: 9.3pt; color: #4a6470; margin-top: 3px; }
+  .meta { color: #5c7480; font-size: 9.8pt; margin-bottom: 14px; }
+  .recipient { margin-bottom: 16px; }
+  .recipient strong { color: #132733; }
+  p { margin: 0 0 10px; }
+  .subject { font-weight: 700; color: #0b2b36; margin-bottom: 12px; }
+  .closing { margin-top: 18px; }
+  a { color: #0f5c72; text-decoration: none; }
+</style>
+</head>
+<body>
+<div class="sender">
+  <div class="name">{{ profile.full_name }}</div>
+  <div class="contact">
+    {{ profile.location }} · <a href="mailto:{{ profile.email }}">{{ profile.email }}</a>
+    {% if profile.phone %} · {{ profile.phone }}{% endif %}
+    {% if links.github %} · {{ links.github | replace('https://', '') }}{% endif %}
+  </div>
+</div>
+
+<div class="meta">{{ today }}</div>
+
+<div class="recipient">
+  <strong>Hiring Team</strong><br>
+  {{ job.company or 'The company' }}<br>
+  {% if job.location %}{{ job.location }}{% endif %}
+</div>
+
+<div class="subject">Re: {{ job.title }}</div>
+
+<p>Dear Hiring Team,</p>
+
+<p>{{ opening }}</p>
+
+<p>{{ body }}</p>
+
+{% if projects_paragraph %}<p>{{ projects_paragraph }}</p>{% endif %}
+
+<p>{{ closing_paragraph }}</p>
+
+<p>I would welcome the opportunity to discuss how I can contribute to {{ job.company or 'your team' }}. Thank you for your time and consideration.</p>
+
+<div class="closing">
+  Sincerely,<br>
+  <strong>{{ profile.full_name }}</strong><br>
+  {{ profile.email }}{% if links.github %} · {{ links.github }}{% endif %}
+</div>
+</body>
+</html>

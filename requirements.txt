@@ -1,0 +1,27 @@
+# Runtime — all already available in the local Python environment.
+fastapi==0.162.0
+uvicorn==0.54.0
+pydantic==2.13.5
+SQLAlchemy==2.1.6
+Jinja2==3.1.6
+python-dotenv==1.2.4
+PyYAML>=6.0.2
+httpx==0.28.1
+requests==2.34.2
+beautifulsoup4==4.15.0
+python-multipart==0.0.34
+
+# Browser automation (Chromium is installed locally; no paid service)
+playwright==1.65.2
+
+# Documents
+python-docx==1.2.0
+pypdf==6.21.1
+PyMuPDF==2.0
+
+# Local LLM (optional: the agent works without it)
+ollama==0.6.3
+langchain-ollama==1.1.0
+
+# Testing
+pytest==9.2.0

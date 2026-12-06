@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block title %}Jobs · Job Agent{% endblock %}
+{% block content %}
+<h1>Discovered jobs</h1>
+<p class="sub">{{ total }} listing(s) match the current filter. Scores are deterministic; the local model only enriches extraction.</p>
+
+<form class="filters" method="get" action="/jobs">
+  <input type="text" name="q" value="{{ q }}" placeholder="Search title, company, skill…">
+  <select name="band">
+    <option value="">All scores</option>
+    <option value="high" {{ 'selected' if band == 'high' }}>High match 85+</option>
+    <option value="approval" {{ 'selected' if band == 'approval' }}>Approval 70–84</option>
+    <option value="low" {{ 'selected' if band == 'low' }}>Below 70</option>
+  </select>
+  <select name="state">
+    <option value="active" {{ 'selected' if state == 'active' }}>Active</option>
+    <option value="expired" {{ 'selected' if state == 'expired' }}>Expired</option>
+    <option value="all" {{ 'selected' if state == 'all' }}>All</option>
+  </select>
+  <button class="btn" type="submit">Filter</button>
+</form>
+
+<div class="card">
+<table>
+  <tr><th>Role</th><th>Location</th><th>Score</th><th>Verification</th><th>Source</th><th></th></tr>
+  {% for row in rows %}
+  <tr>
+    <td>
+      <a href="/jobs/{{ row.job.id }}"><strong>{{ row.job.title[:60] }}</strong></a><br>
+      <span class="tiny muted">{{ row.job.company[:40] }}{% if row.job.posted_at %} · posted {{ row.job.posted_at|short_dt }}{% endif %}</span>
+      {% if row.job.remote %}<span class="chip muted">remote</span>{% endif %}
+    </td>
+    <td class="small">{{ row.job.location[:40] or '—' }}</td>
+    <td>
+      {% if row.score %}
+      <span class="score {{ 'hi' if row.score.total_score >= 85 else ('mid' if row.score.total_score >= 70 else 'lo') }}">{{ "%.1f"|format(row.score.total_score) }}</span>
+      {% else %}<span class="tiny muted">unscored</span>{% endif %}
+    </td>
+    <td><span class="chip {{ row.job.verification_status|verify }}">{{ row.job.verification_status|replace('_', ' ') }}</span></td>
+    <td class="tiny muted">{{ row.job.source_key }}</td>
+    <td class="row">
+      <a class="btn small" href="/jobs/{{ row.job.id }}">Review</a>
+      <a class="btn small" href="{{ row.job.url }}" target="_blank" rel="noopener noreferrer">Open ↗</a>
+    </td>
+  </tr>
+  {% else %}
+  <tr><td colspan="6"><div class="empty">No jobs yet. Run the daily pipeline or import a job URL.</div></td></tr>
+  {% endfor %}
+</table>
+</div>
+{% endblock %}

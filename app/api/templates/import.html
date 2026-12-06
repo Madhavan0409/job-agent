@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}Import job URL · Job Agent{% endblock %}
+{% block content %}
+<h1>Import a job from a public URL</h1>
+<p class="sub">Paste a company careers URL or any public job page. The agent reads schema.org JobPosting data, then scores it against your profile.</p>
+<div class="card" style="max-width:760px">
+  <form method="post" action="/import">
+    <label class="field"><span>Job URL</span>
+      <input type="url" name="url" required placeholder="https://careers.example.com/jobs/12345" value="{{ url or '' }}">
+    </label>
+    <button class="btn primary" type="submit">Import and score</button>
+  </form>
+  {% if result %}
+  <div class="notice {{ 'good' if result.ok else 'bad' }}" style="margin-top:16px">
+    {{ result.message }}
+    {% if result.job_id %}<br><a href="/jobs/{{ result.job_id }}">Open the imported job →</a>{% endif %}
+  </div>
+  {% endif %}
+  <p class="tiny muted" style="margin-top:14px">
+    robots.txt is checked first. Login-protected, CAPTCHA-protected or blocked pages are not fetched.
+  </p>
+</div>
+{% endblock %}

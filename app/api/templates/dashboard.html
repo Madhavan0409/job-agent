@@ -1,0 +1,132 @@
+{% extends "base.html" %}
+{% block title %}Dashboard · Job Agent{% endblock %}
+{% block content %}
+<h1>Today at a glance</h1>
+<p class="sub">Discovery, matching and application preparation for {{ now }}. Nothing is submitted on a platform that forbids automation.</p>
+
+<div class="grid stats">
+  <div class="card stat"><div class="label">Discovered today</div><div class="value">{{ stats.discovered_today }}</div><div class="hint">{{ stats.active_jobs }} active listings</div></div>
+  <div class="card stat"><div class="label">Eligible</div><div class="value">{{ stats.eligible }}</div><div class="hint">{{ stats.verified_jobs }} verified live</div></div>
+  <div class="card stat good"><div class="label">High match 85+</div><div class="value">{{ stats.high_match }}</div><div class="hint">{{ stats.approval_band }} need approval (70–84)</div></div>
+  <div class="card stat"><div class="label">Prepared today</div><div class="value">{{ prepared_today }}</div><div class="hint">of {{ target }} daily target</div></div>
+  <div class="card stat"><div class="label">Submitted</div><div class="value">{{ stats.submitted_total }}</div><div class="hint">{{ stats.submitted_today }} today</div></div>
+  <div class="card stat warn"><div class="label">Pending approvals</div><div class="value">{{ stats.pending_approvals }}</div><div class="hint">questions for you</div></div>
+  <div class="card stat warn"><div class="label">Manual handoffs</div><div class="value">{{ stats.manual_tasks }}</div><div class="hint">packages ready to submit</div></div>
+  <div class="card stat"><div class="label">Interviews</div><div class="value">{{ stats.interviews }}</div><div class="hint">{{ stats.failed }} failed / review</div></div>
+</div>
+
+<div class="card" style="margin-bottom:18px">
+  <div class="panel-head">
+    <h2>Daily target progress</h2>
+    <span class="chip {{ 'good' if prepared_today >= target else 'warn' }}">{{ prepared_today }} / {{ target }}</span>
+  </div>
+  <div class="progress">
+    <div class="bar {{ 'good' if prepared_today >= target else '' }}"><span style="width: {{ progress_pct }}%"></span></div>
+    <span class="tiny muted">{{ progress_pct }}%</span>
+  </div>
+  <p class="tiny muted" style="margin:8px 0 0">
+    {% if prepared_today < target %}
+    Fewer than {{ target }} suitable roles were found. The agent reports the real number instead of forcing irrelevant applications.
+    {% else %}
+    Target reached with roles that passed the eligibility and match rules.
+    {% endif %}
+  </p>
+</div>
+
+<div class="cols">
+  <div>
+    <div class="card" style="margin-bottom:18px">
+      <div class="panel-head">
+        <h2>Needs your decision</h2>
+        <span class="chip warn">{{ approvals|length }}</span>
+      </div>
+      {% for approval in approvals %}
+      <div class="approval">
+        <p><strong>{{ approval.application.job.title }}</strong> · {{ approval.application.job.company }}</p>
+        <p class="small muted">{{ approval.question }}</p>
+        {% if approval.proposed_answer %}<p class="small"><span class="chip muted">proposed</span> {{ approval.proposed_answer }}</p>{% endif %}
+        <form method="post" action="/approvals/{{ approval.id }}/decide">
+          {% if approval.kind == 'answer' %}
+          <input type="text" name="value" placeholder="Your answer (used truthfully, stored locally)" style="max-width:320px">
+          {% endif %}
+          <button class="btn primary small" name="decision" value="approve">Approve</button>
+          <button class="btn danger small" name="decision" value="reject">Reject</button>
+          <a class="btn small" href="/jobs/{{ approval.application.job_id }}">Open job</a>
+        </form>
+      </div>
+      {% else %}
+      <div class="empty">No pending questions. The agent only asks when it cannot answer truthfully.</div>
+      {% endfor %}
+    </div>
+
+    <div class="card">
+      <div class="panel-head">
+        <h2>Manual application handoffs</h2>
+        <span class="chip">{{ manual_apps|length }}</span>
+      </div>
+      {% if manual_apps %}
+      <table>
+        <tr><th>Role</th><th>Score</th><th>Package</th><th></th></tr>
+        {% for app in manual_apps %}
+        <tr>
+          <td><strong>{{ app.job.title }}</strong><br><span class="tiny muted">{{ app.job.company }} · {{ app.job.location }}</span></td>
+          <td class="score {{ 'hi' if app.match_score >= 85 else 'mid' }}">{{ "%.1f"|format(app.match_score) }}</td>
+          <td><a class="btn small" href="/jobs/{{ app.job_id }}">Open package</a></td>
+          <td><a class="btn small" href="{{ app.job.url }}" target="_blank" rel="noopener noreferrer">Apply ↗</a></td>
+        </tr>
+        {% endfor %}
+      </table>
+      {% else %}
+      <div class="empty">Nothing waiting. Run the daily pipeline to prepare packages.</div>
+      {% endif %}
+    </div>
+  </div>
+
+  <div>
+    <div class="card" style="margin-bottom:18px">
+      <div class="panel-head"><h2>Latest applications</h2><a class="small" href="/applications">All →</a></div>
+      {% if recent_apps %}
+      <table>
+        {% for app in recent_apps %}
+        <tr>
+          <td><a href="/jobs/{{ app.job_id }}">{{ app.job.title[:38] }}</a><br><span class="tiny muted">{{ app.job.company[:28] }}</span></td>
+          <td><span class="chip {{ app.status|chip }}">{{ app.status|replace('_', ' ') }}</span></td>
+          <td class="score {{ 'hi' if app.match_score >= 85 else 'mid' }}">{{ "%.1f"|format(app.match_score) }}</td>
+        </tr>
+        {% endfor %}
+      </table>
+      {% else %}
+      <div class="empty">No applications yet.</div>
+      {% endif %}
+    </div>
+
+    <div class="card">
+      <div class="panel-head"><h2>Source health</h2></div>
+      <table>
+        {% for source in sources %}
+        <tr>
+          <td>{{ source.name }}<br><span class="tiny muted">{{ source.kind }}{% if source.base_url %} · {{ source.base_url|host }}{% endif %}</span></td>
+          <td><span class="chip {{ 'good' if source.last_status == 'ok' else ('warn' if source.last_status else 'muted') }}">{{ source.last_status or 'not run' }}</span></td>
+          <td class="tiny muted">{{ source.jobs_seen }} seen</td>
+        </tr>
+        {% endfor %}
+      </table>
+      {% if last_run %}
+      <p class="tiny muted" style="margin:12px 0 0">
+        Last run #{{ last_run.id }} · {{ last_run.status }} · {{ last_run.started_at|short_dt }}{% if last_run.report_path %} · <a href="/runs">report</a>{% endif %}
+      </p>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<div class="card" style="margin-top:18px">
+  <div class="panel-head"><h2>Manual search links (platforms that forbid automation)</h2></div>
+  <p class="tiny muted" style="margin-top:-6px">Plain search URLs — no scraping. Use these to find fresher roles the public APIs do not carry.</p>
+  <div class="row">
+    {% for link in search_links %}
+    <a class="btn small" href="{{ link.url }}" target="_blank" rel="noopener noreferrer">{{ link.site }}: {{ link.query }} ↗</a>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}

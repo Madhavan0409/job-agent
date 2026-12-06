@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}Job Agent{% endblock %}</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand"><span class="dot"></span> Job Agent</div>
+  <nav class="nav">
+    <a href="/" class="{{ 'active' if active == 'dashboard' }}">Dashboard</a>
+    <a href="/jobs" class="{{ 'active' if active == 'jobs' }}">Jobs</a>
+    <a href="/applications" class="{{ 'active' if active == 'applications' }}">Applications</a>
+    <a href="/runs" class="{{ 'active' if active == 'runs' }}">Runs</a>
+    <a href="/import" class="{{ 'active' if active == 'import' }}">Import URL</a>
+    <a href="/activity" class="{{ 'active' if active == 'activity' }}">Activity</a>
+  </nav>
+  <span class="spacer"></span>
+  <span class="mode {{ 'live' if live_enabled }}">{{ 'LIVE' if live_enabled else 'DRY RUN' }}</span>
+  <form method="post" action="/run/daily" data-confirm="Run the daily discovery and preparation pipeline now?">
+    <button class="btn primary small" type="submit">{{ 'Run again' if running else 'Run daily' }}</button>
+  </form>
+</header>
+<div class="wrap">
+  {% if msg %}<div class="flash {{ 'error' if msg_type == 'error' }}">{{ msg }}</div>{% endif %}
+  {% block content %}{% endblock %}
+  <div class="footer">
+    Local-only dashboard · {{ db_kind }} · model: {{ model_status }} · daily target: {{ target }}
+  </div>
+</div>
+<script src="/static/app.js"></script>
+</body>
+</html>
