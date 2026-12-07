@@ -1,0 +1,149 @@
+{% extends "base.html" %}
+{% block title %}Interview mode · Interview Coach{% endblock %}
+{% block head %}<link rel="stylesheet" href="/coach-static/coach.css">{% endblock %}
+{% block content %}
+{% set coach_page = 'interview' %}
+{% include "partials/coach_nav.html" %}
+
+<section class="coach-hero">
+  <div>
+    <h1>Interview mode</h1>
+    <p>One question at a time, no answer key visible until you answer. Every response is scored on the five
+      weighted dimensions, then mapped back to the topic so the weakness tracker stays honest.</p>
+  </div>
+  <div class="hero-actions">
+    <a class="btn" href="/coach/mock-test">Timed mock test</a>
+  </div>
+</section>
+
+{% if active %}
+<div class="callout good" style="margin-bottom:16px">
+  You have {{ active|length }} interview session(s) in progress:
+  {% for item in active %}<a href="/coach/interview/{{ item.id }}">resume #{{ item.id }}</a>{% if not loop.last %}, {% endif %}{% endfor %}
+</div>
+{% endif %}
+
+<div class="split">
+  <div class="stack">
+    <div class="card">
+      <h2>Start a session</h2>
+      <form method="post" action="/coach/interview/start" class="form-grid">
+        <div>
+          <label for="format">Format</label>
+          <select id="format" name="format">
+            {% for key, spec in formats.items() %}
+            {% if key != 'mock_test' %}
+            <option value="{{ key }}">{{ spec.label }} · {{ spec.questions }} questions · {{ spec.minutes }} min</option>
+            {% endif %}
+            {% endfor %}
+          </select>
+        </div>
+        <div>
+          <label for="mode">Mode</label>
+          <select id="mode" name="mode">
+            <option value="practice">Practice — feedback after each answer</option>
+            <option value="timed">Timed — the clock is enforced</option>
+          </select>
+        </div>
+        <div>
+          <label for="company">Company (optional)</label>
+          <input id="company" name="company" placeholder="e.g. the company you are preparing for">
+        </div>
+        <div>
+          <label for="job_id">Interview-scheduled application (optional)</label>
+          <select id="job_id" name="job_id">
+            <option value="">None</option>
+            {% for item in jobs %}
+            <option value="{{ item.job.id }}">{{ item.job.company }} · {{ item.job.title }} ({{ item.application.interview_at|short_dt }})</option>
+            {% endfor %}
+          </select>
+          <p class="muted small" style="margin:6px 0 0">Only applications with status “interview scheduled” appear here.</p>
+        </div>
+        <div>
+          <label for="count">Number of questions (optional)</label>
+          <input id="count" name="count" type="number" min="1" max="15" placeholder="default from the format">
+        </div>
+        <div><button class="btn primary" type="submit">Start interview</button></div>
+      </form>
+    </div>
+
+    <div class="card">
+      <h2>History</h2>
+      {% if history %}
+      <table class="table">
+        <thead><tr><th>Format</th><th>Status</th><th>Score</th><th>Questions</th><th>Started</th></tr></thead>
+        <tbody>
+          {% for item in history %}
+          <tr>
+            <td><a href="/coach/interview/{{ item.id }}">{{ item.format|replace('_', ' ')|title }}</a>
+              {% if item.company %}<div class="muted small">{{ item.company }}</div>{% endif %}
+            </td>
+            <td><span class="pill {{ 'good' if item.status == 'completed' else 'accent' }}">{{ item.status }}</span></td>
+            <td>{% if item.score is not none %}<span class="score {{ item.score|score_class }}">{{ item.score|round|int }}%</span>{% else %}<span class="muted">—</span>{% endif %}</td>
+            <td>{{ item.current_index }}/{{ item.total_questions }}</td>
+            <td class="muted small">{{ item.started_at|short_dt }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% else %}
+      <div class="empty">No interviews yet. Start with the technical screening format.</div>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="stack">
+    <div class="card">
+      <h3>Dimension averages</h3>
+      <div class="dims">
+        {% for key, value in dims.items() %}
+        <div class="dim">
+          <span>{{ key|title }}</span>
+          <div class="bar {{ value|score_class }}"><span style="width: {{ value }}%"></span></div>
+          <span class="value">{{ value|round|int }}</span>
+        </div>
+        {% endfor %}
+      </div>
+      <p class="muted small" style="margin-top:8px">Average of completed sessions, most recent first.</p>
+    </div>
+
+    <div class="card">
+      <h3>Upcoming interviews</h3>
+      {% if jobs %}
+      <div class="topic-list">
+        {% for item in jobs %}
+        <a class="topic-row" href="/coach/plan">
+          <div>
+            <div class="title">{{ item.job.company }}</div>
+            <div class="muted small">{{ item.job.title[:60] }}</div>
+          </div>
+          <div class="meta"><span class="pill accent">{{ item.application.interview_at|short_dt }}</span></div>
+        </a>
+        {% endfor %}
+      </div>
+      {% else %}
+      <div class="empty">No application has an interview scheduled in the job agent.</div>
+      {% endif %}
+    </div>
+
+    <div class="card">
+      <h3>Company question banks</h3>
+      {% if companies %}
+      <div class="topic-list">
+        {% for item in companies[:6] %}
+        <a class="topic-row" href="/coach/company/{{ item.slug }}">
+          <div>
+            <div class="title">{{ item.company }}</div>
+            <div class="muted small">{{ item.status|replace('_', ' ') }}</div>
+          </div>
+          <div class="meta"><span class="pill">open</span></div>
+        </a>
+        {% endfor %}
+      </div>
+      {% else %}
+      <div class="empty">No company research yet. <a href="/coach/company">Add one</a>.</div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

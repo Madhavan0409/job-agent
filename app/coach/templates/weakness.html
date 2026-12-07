@@ -1,0 +1,89 @@
+{% extends "base.html" %}
+{% block title %}Weakness mode · Interview Coach{% endblock %}
+{% block head %}<link rel="stylesheet" href="/coach-static/coach.css">{% endblock %}
+{% block content %}
+{% set coach_page = 'weakness' %}
+{% include "partials/coach_nav.html" %}
+
+<section class="coach-hero">
+  <div>
+    <h1>Weakness mode</h1>
+    <p>Topics open a weakness record when your score falls below 55%, or when an interview answer misses key
+      concepts. Two consecutive attempts at 70% or more resolve it.</p>
+  </div>
+  <div class="hero-actions">
+    <a class="btn primary" href="/coach/interview?format=technical_screen">Re-test with a mock</a>
+  </div>
+</section>
+
+<div class="split">
+  <div class="stack">
+    <div class="card">
+      <h2>Open weaknesses</h2>
+      {% if weak %}
+      <table class="table">
+        <thead><tr><th>Topic</th><th>Why</th><th>Recurring mistakes</th><th>Score</th></tr></thead>
+        <tbody>
+          {% for row in weak %}
+          <tr>
+            <td>
+              <a href="/coach/learn/{{ row.topic.slug }}">{{ row.topic.title }}</a>
+              <div class="muted small">{{ row.topic.track|track_label }} · severity {{ row.severity }}</div>
+            </td>
+            <td class="muted small">{{ row.reason }}</td>
+            <td class="small">
+              {% if row.mistakes %}
+              <ul style="margin:0; padding-left:16px">
+                {% for item in row.mistakes[:3] %}<li>{{ item }}</li>{% endfor %}
+              </ul>
+              {% else %}<span class="muted">No repeated mistake recorded yet.</span>{% endif %}
+            </td>
+            <td><span class="score {{ row.score|score_class }}">{{ row.score|round|int }}%</span></td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% else %}
+      <div class="empty">No open weaknesses. Answer questions and run mocks; this page fills as evidence appears.</div>
+      {% endif %}
+    </div>
+
+    <div class="card">
+      <h2>Targeted questions</h2>
+      {% if questions %}
+      <div class="topic-list">
+        {% for question in questions %}
+        <a class="topic-row" href="/coach/learn/{{ question.topic.slug if question.topic else '' }}?q={{ question.id }}#answer">
+          <div>
+            <div class="title">{{ question.prompt[:110] }}</div>
+            <div class="muted small">{{ question.topic.title if question.topic else 'General' }} · {{ question.difficulty }}</div>
+          </div>
+          <div class="meta"><span class="pill">answer</span></div>
+        </a>
+        {% endfor %}
+      </div>
+      {% else %}
+      <div class="empty">No questions mapped to the open weaknesses.</div>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="stack">
+    <div class="card">
+      <h3>How a weakness closes</h3>
+      <ol class="muted small" style="padding-left:18px; margin:0">
+        <li>Score 70% or more on the topic once.</li>
+        <li>Score 70% or more again to build a two-attempt streak.</li>
+        <li>The record is marked resolved but kept for history.</li>
+      </ol>
+    </div>
+    <div class="card">
+      <h3>Why this is not a “fail” list</h3>
+      <p class="muted small" style="margin:0">
+        A weakness is a measured gap, not a judgement. The list only contains topics you have attempted, so an
+        empty page means “no evidence yet”, not “perfect”.
+      </p>
+    </div>
+  </div>
+</div>
+{% endblock %}

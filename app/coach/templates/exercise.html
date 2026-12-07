@@ -1,0 +1,157 @@
+{% extends "base.html" %}
+{% block title %}{{ exercise.title }} · Coach{% endblock %}
+{% block head %}<link rel="stylesheet" href="/coach-static/coach.css">{% endblock %}
+{% block content %}
+{% set coach_page = 'practice' %}
+{% include "partials/coach_nav.html" %}
+
+<section class="coach-hero">
+  <div>
+    <span class="pill">{{ exercise.track|track_label }}</span>
+    <span class="pill">{{ exercise.difficulty }}</span>
+    <span class="pill">{{ exercise.harness }}</span>
+    <h1 style="margin-top:8px">{{ exercise.title }}</h1>
+    <p style="white-space:pre-wrap">{{ exercise.prompt }}</p>
+  </div>
+  <div class="hero-actions">
+    <a class="btn" href="/coach/practice">All exercises</a>
+    <a class="btn" href="/coach/practice/{{ exercise.slug }}?reveal=1">Reveal solution</a>
+  </div>
+</section>
+
+<div class="split">
+  <div class="stack">
+    <div class="card">
+      <form method="post" action="/coach/practice/{{ exercise.slug }}/run">
+        <div class="row between" style="margin-bottom:8px">
+          <h2 style="margin:0">Your code</h2>
+          <span class="muted small">Tab inserts spaces · {{ exercise.entrypoint }}() is the entry point</span>
+        </div>
+        <textarea class="code-input" name="code" spellcheck="false">{{ code }}</textarea>
+        <div class="row between" style="margin-top:10px">
+          <span class="muted small">
+            {% if exercise.harness == 'sql' %}One read-only SELECT statement.
+            {% elif exercise.harness == 'static' %}Reviewed statically (no execution).
+            {% else %}Python module; the harness imports it and calls {{ exercise.entrypoint }}().{% endif %}
+          </span>
+          <button class="btn primary" type="submit">Run tests</button>
+        </div>
+      </form>
+    </div>
+
+    {% if result %}
+    <div class="card">
+      <div class="row between">
+        <h2 style="margin:0">Result</h2>
+        <span class="pill {{ 'good' if result.passed else 'bad' }}">{{ 'all tests passed' if result.passed else 'not passing' }}</span>
+      </div>
+      <div class="row" style="margin-top:12px; align-items:center; gap:18px">
+        <div class="score-ring {{ result.score|score_class }}">{{ result.score|round|int }}</div>
+        <div>
+          <div><strong>{{ result.tests_passed }} / {{ result.tests_total }}</strong> tests passed in {{ result.duration_ms }} ms</div>
+          {% if result.error %}<div class="muted small" style="margin-top:4px">{{ result.error }}</div>{% endif %}
+        </div>
+      </div>
+
+      {% if result.feedback and result.feedback.cases %}
+      <table class="table" style="margin-top:12px">
+        <thead><tr><th>Case</th><th>Status</th><th>Expected</th><th>Actual</th></tr></thead>
+        <tbody>
+          {% for case in result.feedback.cases %}
+          <tr>
+            <td>{{ loop.index }}</td>
+            <td><span class="pill {{ 'good' if case.ok else 'bad' }}">{{ 'pass' if case.ok else 'fail' }}</span></td>
+            <td class="mono">{{ case.expected }}</td>
+            <td class="mono">{{ case.actual if case.actual is defined else case.error }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% endif %}
+      {% if result.feedback and result.feedback.notes %}
+      <div class="callout warn" style="margin-top:12px">
+        {% for note in result.feedback.notes %}<div>{{ note }}</div>{% endfor %}
+      </div>
+      {% endif %}
+      {% if result.feedback and result.feedback.checks %}
+      <div class="chips" style="margin-top:12px">
+        {% for item in result.feedback.checks %}<span class="chip good">{{ item }}</span>{% endfor %}
+        {% for item in result.feedback.missing %}<span class="chip bad">{{ item }} missing</span>{% endfor %}
+      </div>
+      {% endif %}
+    </div>
+    {% endif %}
+
+    <div class="card">
+      <h2>Example cases</h2>
+      {% if exercise.cases %}
+      <table class="table">
+        <thead>
+          <tr>
+            <th>#</th>
+            {% if exercise.harness == 'sql' %}<th>Setup rows checked against</th>{% else %}<th>Input</th>{% endif %}
+            <th>Expected</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for case in exercise.cases[:3] %}
+          <tr>
+            <td>{{ loop.index }}</td>
+            <td class="mono">{{ case.args if case.args is defined else 'seeded database' }}</td>
+            <td class="mono">
+              {% if case.expected is defined %}{{ case.expected }}
+              {% elif case.sql is defined %}a matching result set
+              {% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% else %}
+      <div class="empty">No public cases for this exercise.</div>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="stack">
+    {% if last %}
+    <div class="card">
+      <h3>Last submission</h3>
+      <p class="muted small">{{ last.created_at|short_dt }} · {{ last.tests_passed }}/{{ last.tests_total }} tests</p>
+      {% if last.error %}<pre class="output">{{ last.error }}</pre>{% endif %}
+      <p class="muted small">Your code is saved with each attempt, so you can come back later.</p>
+    </div>
+    {% endif %}
+
+    {% if revealed %}
+    <div class="card">
+      <h3>Reference solution</h3>
+      <pre class="output">{{ exercise.solution_code }}</pre>
+      <h3 style="margin-top:12px">Why it works</h3>
+      <p class="small">{{ exercise.explanation }}</p>
+      <h3>Complexity</h3>
+      <p class="small">{{ exercise.complexity }}</p>
+      <h3>Interview narrative</h3>
+      <p class="small">{{ exercise.interview_narrative }}</p>
+    </div>
+    {% else %}
+    <div class="card">
+      <h3>Solution is hidden</h3>
+      <p class="muted small">Try it first. The reference solution, complexity analysis and the narrative an
+        interviewer wants to hear are revealed only when you ask for them.</p>
+      <a class="btn small" href="/coach/practice/{{ exercise.slug }}?reveal=1">Reveal solution</a>
+    </div>
+    {% endif %}
+
+    <div class="card">
+      <h3>Edge cases to check</h3>
+      <ul class="muted small" style="margin:0; padding-left:18px">
+        <li>Empty input and a single element.</li>
+        <li>Duplicates and unsorted input.</li>
+        <li>Negative numbers, zero, very large values.</li>
+        <li>Boundary sizes and the smallest legal argument.</li>
+      </ul>
+    </div>
+  </div>
+</div>
+{% endblock %}

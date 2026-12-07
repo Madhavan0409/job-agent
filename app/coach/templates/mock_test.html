@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block title %}Timed mock test · Coach{% endblock %}
+{% block head %}<link rel="stylesheet" href="/coach-static/coach.css">{% endblock %}
+{% block content %}
+{% set coach_page = 'interview' %}
+{% include "partials/coach_nav.html" %}
+
+<section class="coach-hero">
+  <div>
+    <h1>Timed mock test</h1>
+    <p>{{ format.label }}: {{ format.questions }} questions in {{ format.minutes }} minutes across
+      Python, SQL, data science, machine learning, generative AI and backend. The timer is enforced on the server,
+      not just in the browser.</p>
+  </div>
+  <div class="hero-actions">
+    <form method="post" action="/coach/interview/start">
+      <input type="hidden" name="format" value="mock_test">
+      <input type="hidden" name="mode" value="timed">
+      <button class="btn primary" type="submit">Start the timed test</button>
+    </form>
+  </div>
+</section>
+
+<div class="grid two">
+  <div class="card">
+    <h3>Rules</h3>
+    <ul class="small">
+      <li>One question at a time; the answer key stays hidden until you submit.</li>
+      <li>When time runs out, the next answer attempt finalises the session with what you have answered.</li>
+      <li>Unanswered questions do not count as zero in the average — the score is over submitted answers.</li>
+      <li>You can finish early; the session closes with the answers already recorded.</li>
+    </ul>
+  </div>
+  <div class="card">
+    <h3>What is measured</h3>
+    <table class="table">
+      <tbody>
+        <tr><td>Technical correctness</td><td>35%</td></tr>
+        <tr><td>Conceptual understanding</td><td>20%</td></tr>
+        <tr><td>Practical knowledge</td><td>20%</td></tr>
+        <tr><td>Clarity</td><td>15%</td></tr>
+        <tr><td>Structure and completeness</td><td>10%</td></tr>
+      </tbody>
+    </table>
+    <p class="muted small" style="margin-top:8px">The same rubric is used in practice and in real-interview preparation.</p>
+  </div>
+</div>
+{% endblock %}

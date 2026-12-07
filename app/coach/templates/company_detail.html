@@ -1,0 +1,150 @@
+{% extends "base.html" %}
+{% block title %}{{ research.company }} · Company prep{% endblock %}
+{% block head %}<link rel="stylesheet" href="/coach-static/coach.css">{% endblock %}
+{% block content %}
+{% set coach_page = 'company' %}
+{% include "partials/coach_nav.html" %}
+
+<section class="coach-hero">
+  <div>
+    <span class="pill">{{ research.status|replace('_', ' ') }}</span>
+    <h1 style="margin-top:8px">{{ research.company }}</h1>
+    <p>{{ research.summary or 'No official summary could be retrieved.' }}</p>
+  </div>
+  <div class="hero-actions">
+    <form method="post" action="/coach/interview/start">
+      <input type="hidden" name="format" value="technical_screen">
+      <input type="hidden" name="mode" value="practice">
+      <input type="hidden" name="company" value="{{ research.company }}">
+      <button class="btn primary" type="submit">Mock interview for {{ research.company }}</button>
+    </form>
+  </div>
+</section>
+
+<div class="callout {{ 'warn' if research.status in ['evidence_unavailable', 'unresearched', 'reported_only'] }}" style="margin-bottom:16px">
+  <strong>Evidence note:</strong> {{ research.evidence_note or 'No evidence note recorded.' }}
+</div>
+
+<div class="grid stats" style="margin-bottom:16px">
+  <div class="card stat"><div class="label">Verified</div><div class="value">{{ counts.VERIFIED }}</div><div class="hint">company-sourced questions or process statements</div></div>
+  <div class="card stat"><div class="label">Reported</div><div class="value">{{ counts.REPORTED }}</div><div class="hint">from material you supplied</div></div>
+  <div class="card stat"><div class="label">Predicted</div><div class="value">{{ counts.PREDICTED }}</div><div class="hint">generated from the job description</div></div>
+</div>
+
+<div class="split">
+  <div class="stack">
+    <div class="card">
+      <h2>Question bank</h2>
+      {% if questions %}
+      {% for question in questions %}
+      <div class="qa">
+        <div class="row" style="gap:8px">
+          <span class="pill {{ question.evidence|lower }}">{{ question.evidence }}</span>
+          <span class="pill">{{ question.difficulty }}</span>
+          {% if question.topic %}<span class="muted small">{{ question.topic }}</span>{% endif %}
+        </div>
+        <div class="prompt" style="margin-top:6px">{{ question.question }}</div>
+        {% if question.source_url %}
+        <div class="muted small">Source: <a href="{{ question.source_url }}" rel="noreferrer noopener" target="_blank">{{ question.source_url }}</a></div>
+        {% else %}
+        <div class="muted small">No external source URL; classification only.</div>
+        {% endif %}
+        {% if question.expected_answer %}
+        <details>
+          <summary>How to prepare an answer</summary>
+          <p style="margin-top:8px">{{ question.expected_answer }}</p>
+          {% if question.explanation %}<p class="muted small">{{ question.explanation }}</p>{% endif %}
+          {% if question.evaluation_criteria %}
+          <h3>Criteria</h3>
+          <div class="chips">{% for item in question.evaluation_criteria %}<span class="chip">{{ item }}</span>{% endfor %}</div>
+          {% endif %}
+          {% if question.common_mistakes %}
+          <h3>Common mistakes</h3>
+          <ul>{% for item in question.common_mistakes %}<li>{{ item }}</li>{% endfor %}</ul>
+          {% endif %}
+          {% if question.followups %}
+          <h3>Follow-ups</h3>
+          <ul>{% for item in question.followups %}<li>{{ item }}</li>{% endfor %}</ul>
+          {% endif %}
+        </details>
+        {% endif %}
+      </div>
+      {% endfor %}
+      {% else %}
+      <div class="empty">No questions yet. Add a job description above to generate PREDICTED questions, or paste a reported experience below.</div>
+      {% endif %}
+    </div>
+
+    <div class="card">
+      <h2>Add a reported interview experience</h2>
+      <p class="subtle">Paste a link or the text. Questions ending in “?” are stored as <span class="pill reported">REPORTED</span>
+        with the URL you give. They are never marked official.</p>
+      <form method="post" action="/coach/company/{{ research.slug }}/reported" class="form-grid">
+        <div>
+          <label for="source_url">Source URL</label>
+          <input id="source_url" name="source_url" placeholder="https://...">
+        </div>
+        <div>
+          <label for="text">Pasted text</label>
+          <textarea id="text" name="text" placeholder="Paste the interview experience here."></textarea>
+        </div>
+        <div><button class="btn" type="submit">Save as REPORTED</button></div>
+      </form>
+    </div>
+  </div>
+
+  <div class="stack">
+    <div class="card">
+      <h3>Sources</h3>
+      {% if research.sources %}
+      <table class="table">
+        <thead><tr><th>URL</th><th>Kind</th><th>OK</th></tr></thead>
+        <tbody>
+          {% for source in research.sources %}
+          <tr>
+            <td class="small" style="word-break:break-all">
+              {% if source.url %}<a href="{{ source.url }}" target="_blank" rel="noreferrer noopener">{{ source.url[:70] }}</a>{% else %}<span class="muted">none</span>{% endif %}
+            </td>
+            <td class="muted small">{{ source.kind }}</td>
+            <td>{% if source.ok %}<span class="pill good">yes</span>{% else %}<span class="pill bad">no</span>{% endif %}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% else %}
+      <div class="empty">No sources recorded.</div>
+      {% endif %}
+    </div>
+
+    <div class="card">
+      <h3>Technology stack</h3>
+      {% if research.tech_stack %}
+      <div class="chips">{% for item in research.tech_stack %}<span class="chip">{{ item }}</span>{% endfor %}</div>
+      {% else %}<div class="empty">Nothing detected from official pages.</div>{% endif %}
+    </div>
+
+    <div class="card">
+      <h3>Interview process</h3>
+      {% if research.interview_rounds %}
+      <ul class="small">
+        {% for item in research.interview_rounds %}
+        <li>
+          {{ item.round }}
+          <div class="muted small">{{ item.evidence }} · {{ item.source_url[:60] }}</div>
+        </li>
+        {% endfor %}
+      </ul>
+      {% else %}
+      <div class="empty">No process statements were found on the official pages. Do not assume a round structure.</div>
+      {% endif %}
+    </div>
+
+    {% if research.products %}
+    <div class="card">
+      <h3>Products and themes</h3>
+      <ul class="small">{% for item in research.products %}<li>{{ item }}</li>{% endfor %}</ul>
+    </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

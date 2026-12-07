@@ -1,0 +1,188 @@
+{% extends "base.html" %}
+{% block title %}Job preparation plans · Coach{% endblock %}
+{% block head %}<link rel="stylesheet" href="/coach-static/coach.css">{% endblock %}
+{% block content %}
+{% set coach_page = 'plan' %}
+{% include "partials/coach_nav.html" %}
+
+<section class="coach-hero">
+  <div>
+    <h1>Job preparation plans</h1>
+    <p>Plans are built from the job agent's own <em>discovered jobs</em> and <em>applications</em>. A plan becomes
+      an interview plan only when an application's status is <span class="mono">interview_scheduled</span>; a
+      discovered job is never treated as an interview.</p>
+  </div>
+  <div class="hero-actions">
+    <form method="post" action="/coach/plan/sync">
+      <button class="btn primary" type="submit">Sync from job agent</button>
+    </form>
+  </div>
+</section>
+
+<div class="split">
+  <div class="stack">
+    <div class="card">
+      <h2>Plans</h2>
+      {% if prep.plans %}
+      <table class="table">
+        <thead><tr><th>Company / role</th><th>Status</th><th>Skill gap</th><th>Readiness</th></tr></thead>
+        <tbody>
+          {% for plan in prep.plans %}
+          <tr>
+            <td>
+              <a href="/coach/plan?plan_id={{ plan.id }}">{{ plan.company or 'Unknown company' }}</a>
+              <div class="muted small">{{ plan.title[:80] }}</div>
+            </td>
+            <td><span class="pill {{ 'accent' if plan.status == 'interview_scheduled' }}">{{ plan.status|replace('_', ' ') }}</span></td>
+            <td class="small">
+              {% if plan.missing_skills %}{{ plan.missing_skills[:4]|join(', ') }}{% if plan.missing_skills|length > 4 %} +{{ plan.missing_skills|length - 4 }}{% endif %}
+              {% else %}<span class="muted">none detected</span>{% endif %}
+            </td>
+            <td>
+              <div class="bar {{ plan.progress_pct|score_class }}"><span style="width: {{ plan.progress_pct }}%"></span></div>
+              <span class="muted small">{{ plan.progress_pct }}% of priority topics above 60</span>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% else %}
+      <div class="empty">No plans yet. Run a sync, or create one from a job below.</div>
+      {% endif %}
+    </div>
+
+    {% if detail %}
+    {% set plan = detail.plan %}
+    <div class="card">
+      <div class="row between">
+        <div>
+          <h2 style="margin:0">{{ plan.company }}</h2>
+          <div class="muted small">{{ plan.title }} {% if detail.gap and detail.gap.url %}<a href="{{ detail.gap.url }}" target="_blank" rel="noreferrer noopener">job listing</a>{% endif %}</div>
+        </div>
+        <span class="pill {{ 'accent' if plan.status == 'interview_scheduled' }}">
+          {{ plan.status|replace('_', ' ') }}{% if plan.interview_at %} · {{ plan.interview_at|short_dt }}{% endif %}
+        </span>
+      </div>
+      <p class="muted small" style="margin:8px 0 0">{{ plan.notes }}</p>
+
+      <div class="grid two" style="margin-top:14px">
+        <div>
+          <h3>Skills the description asks for</h3>
+          <div class="chips">{% for skill in plan.required_skills %}<span class="chip">{{ skill }}</span>{% else %}<span class="muted small">No skills could be extracted.</span>{% endfor %}</div>
+        </div>
+        <div>
+          <h3>Missing from your profile</h3>
+          <div class="chips">{% for skill in plan.missing_skills %}<span class="chip bad">{{ skill }}</span>{% else %}<span class="muted small">No gaps detected against the stored profile skills.</span>{% endfor %}</div>
+        </div>
+      </div>
+
+      <h3 style="margin-top:16px">Roadmap</h3>
+      {% for week in plan.roadmap %}
+      <div class="qa">
+        <div class="prompt">Week {{ week.week }} · {{ week.focus }} · {{ week.minutes }} min</div>
+        <div class="muted small">Deliverable: {{ week.deliverable }}</div>
+        <div class="chips" style="margin-top:6px">
+          {% for slug in week.topics %}<span class="chip">{{ slug }}</span>{% endfor %}
+        </div>
+      </div>
+      {% endfor %}
+
+      <h3 style="margin-top:16px">Priority topics</h3>
+      <div class="topic-list">
+        {% for topic in detail.topics %}
+        <a class="topic-row" href="/coach/learn/{{ topic.slug }}">
+          <div>
+            <div class="title">{{ topic.title }}</div>
+            <div class="muted small">{{ topic.track|track_label }} · {{ topic.level }}</div>
+          </div>
+          <div class="meta"><span class="pill">{{ topic.est_minutes }} min</span></div>
+        </a>
+        {% else %}
+        <div class="empty">No curriculum topic matched this description.</div>
+        {% endfor %}
+      </div>
+
+      {% if detail.questions %}
+      <h3 style="margin-top:16px">Questions to rehearse</h3>
+      <ul>
+        {% for question in detail.questions[:6] %}<li>{{ question.prompt }}</li>{% endfor %}
+      </ul>
+      {% endif %}
+    </div>
+    {% endif %}
+
+    <div class="card">
+      <h2>Create a plan from a discovered job</h2>
+      {% if jobs %}
+      <table class="table">
+        <thead><tr><th>Job</th><th>Company</th><th></th></tr></thead>
+        <tbody>
+          {% for job in jobs %}
+          <tr>
+            <td class="small">{{ job.title[:90] }}</td>
+            <td class="small">{{ job.company }}</td>
+            <td>
+              <form method="post" action="/coach/plan/job/{{ job.id }}">
+                <button class="btn small" type="submit">Build plan</button>
+              </form>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% else %}
+      <div class="empty">The job agent has not discovered any active jobs yet.</div>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="stack">
+    <div class="card">
+      <h3>Daily schedule</h3>
+      <p class="muted small">Total {{ total_minutes }} min. The 3–4 hour default is 60/45/45/30/30; any total
+        between 2 and 5 hours is accepted.</p>
+      <form method="post" action="/coach/schedule" class="form-grid">
+        {% for block in blocks %}
+        <div>
+          <label for="block-{{ block.key }}">{{ block.label }}</label>
+          <input id="block-{{ block.key }}" name="{{ block.key }}" type="number" min="5" max="180" value="{{ block.minutes }}">
+        </div>
+        {% endfor %}
+        <div><button class="btn primary" type="submit">Save schedule</button></div>
+      </form>
+    </div>
+
+    <div class="card">
+      <h3>Upcoming interviews</h3>
+      {% if prep.interviews %}
+      <div class="topic-list">
+        {% for item in prep.interviews %}
+        <div class="topic-row">
+          <div>
+            <div class="title">{{ item.job.company }}</div>
+            <div class="muted small">{{ item.job.title[:60] }}</div>
+          </div>
+          <div class="meta">
+            <span class="pill accent">{{ item.application.interview_at|short_dt }}</span>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+      {% else %}
+      <div class="empty">No scheduled interviews.</div>
+      {% endif %}
+    </div>
+
+    <div class="card">
+      <h3>How integration works</h3>
+      <ol class="muted small" style="padding-left:18px; margin:0">
+        <li>Reads discovered jobs and their descriptions.</li>
+        <li>Extracts skills with the job agent's synonym table.</li>
+        <li>Compares them with your stored profile skills.</li>
+        <li>Maps gaps to curriculum topics and questions.</li>
+        <li>Creates revision items only when an interview is scheduled.</li>
+      </ol>
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,87 @@
+{% extends "base.html" %}
+{% block title %}Practice · Interview Coach{% endblock %}
+{% block head %}<link rel="stylesheet" href="/coach-static/coach.css">{% endblock %}
+{% block content %}
+{% set coach_page = 'practice' %}
+{% include "partials/coach_nav.html" %}
+
+<section class="coach-hero">
+  <div>
+    <h1>Coding and SQL practice</h1>
+    <p>Every exercise is runnable. Python submissions execute against hidden and shown test cases in a separate
+      process with a timeout; SQL runs against a seeded in-memory SQLite database.</p>
+  </div>
+  <div class="hero-actions">
+    <a class="btn" href="/coach/practice?track=python">Python</a>
+    <a class="btn" href="/coach/practice?track=sql">SQL</a>
+  </div>
+</section>
+
+<div class="callout warn" style="margin-bottom:16px">
+  <strong>Sandbox honesty:</strong> the runner is a separate Python process with a timeout, isolated interpreter and
+  a static scan for dangerous calls. It is <em>not</em> a hardened sandbox — it runs with your user privileges.
+  Only submit code you wrote or trust.
+</div>
+
+<form class="card" method="get" action="/coach/practice" style="margin-bottom:16px">
+  <div class="inline-form">
+    <select name="track">
+      <option value="">All tracks</option>
+      {% for key in ['python', 'sql'] %}
+      <option value="{{ key }}" {{ 'selected' if track == key }}>{{ key|title }}</option>
+      {% endfor %}
+    </select>
+    <button class="btn primary small" type="submit">Filter</button>
+    <a class="btn small" href="/coach/practice">Reset</a>
+    <span class="muted small">{{ exercises|length }} exercise(s)</span>
+  </div>
+</form>
+
+<div class="grid three">
+  {% for exercise in exercises %}
+  {% set last = latest.get(exercise.id) %}
+  <div class="card">
+    <div class="row between">
+      <span class="pill">{{ exercise.harness }}</span>
+      {% if last %}
+      <span class="pill {{ 'good' if last.passed else 'bad' }}">{{ 'passed' if last.passed else 'attempted' }}</span>
+      {% endif %}
+    </div>
+    <h3 style="margin-top:10px">{{ exercise.title }}</h3>
+    <p class="muted small">{{ exercise.prompt[:150] }}{% if exercise.prompt|length > 150 %}…{% endif %}</p>
+    <div class="row between">
+      <span class="muted small">{{ exercise.difficulty }} · {{ exercise.est_minutes }} min</span>
+      <a class="btn small primary" href="/coach/practice/{{ exercise.slug }}">Open</a>
+    </div>
+    {% if last %}
+    <div class="progress-line" style="margin-top:10px">
+      <div class="bar {{ last.score|score_class }}"><span style="width: {{ last.score }}%"></span></div>
+      <span>{{ last.tests_passed }}/{{ last.tests_total }}</span>
+    </div>
+    {% endif %}
+  </div>
+  {% else %}
+  <div class="card"><div class="empty">No exercises for this filter.</div></div>
+  {% endfor %}
+</div>
+
+{% if submissions %}
+<div class="card" style="margin-top:16px">
+  <h2>Recent submissions</h2>
+  <table class="table">
+    <thead><tr><th>Exercise</th><th>Result</th><th>Tests</th><th>Duration</th><th>When</th></tr></thead>
+    <tbody>
+      {% for item in submissions %}
+      <tr>
+        <td><a href="/coach/practice/{{ item.exercise.slug if item.exercise else '' }}">{{ item.exercise.title if item.exercise else item.exercise_id }}</a></td>
+        <td><span class="pill {{ 'good' if item.passed else 'bad' }}">{{ 'passed' if item.passed else 'failed' }}</span></td>
+        <td>{{ item.tests_passed }}/{{ item.tests_total }}</td>
+        <td>{{ item.duration_ms }} ms</td>
+        <td class="muted small">{{ item.created_at|short_dt }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}
+{% endblock %}
