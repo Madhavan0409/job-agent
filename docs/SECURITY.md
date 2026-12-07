@@ -138,6 +138,26 @@ Retention is manual. Delete old rows/files if you no longer need them.
 
 If a secret is committed: rotate it first, then rewrite history. Deleting the file in a later commit is not enough.
 
+## 10a. Interview coach: code execution and fetching
+
+The coach adds two features that touch untrusted input. Both are deliberately
+limited, and both are **best-effort, not hardened**.
+
+- **Exercise runner.** Submitted code runs in a separate Python process with
+  `-I -S`, a temporary working directory, a 20 s timeout, and a static scan that
+  rejects system, network and filesystem modules and `eval`/`exec`/`open`.
+  SQL runs against a fresh in-memory SQLite database with write/DDL statements
+  rejected. This protects against accidents and casual misuse; it is not a
+  container and should only run your own exercises.
+- **Company fetcher.** Only `http`/`https` URLs on standard ports are accepted.
+  Hostnames resolving to loopback, private, link-local or reserved addresses
+  are refused. Redirects are re-checked, only same-origin HTML links are
+  followed, and each page is capped at 500 KB with a 10 s timeout.
+- **No fabrication.** Fetched content is stored with its URL and classified
+  `VERIFIED` only when it comes from the company itself. Candidate-pasted
+  material is `REPORTED`; everything derived from the job description is
+  `PREDICTED`. The UI states this on every company page.
+
 ## 11. What this project deliberately does not do
 
 - Solve or outsource CAPTCHAs.
