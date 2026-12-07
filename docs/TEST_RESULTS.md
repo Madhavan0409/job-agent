@@ -20,7 +20,7 @@ python -m pytest -q
 ```
 
 ```text
-218 passed, 13 warnings in 202.50s (0:03:22)
+227 passed, 13 warnings in 189.95s (0:03:09)
 ```
 
 The 13 warnings are a `langsmith` deprecation notice from the installed LangChain dependency, not from this project.
@@ -60,6 +60,7 @@ The 13 warnings are a `langsmith` deprecation notice from the installed LangChai
 | `tests/test_coach_integration.py` | 7 | Skill extraction and topic mapping; a discovered job is **not** an interview; `interview_scheduled` creates the plan and revisions; plan progress follows knowledge scores. |
 | `tests/test_coach_progress.py` | 7 | EMA knowledge updates; weak-topic thresholds; SM-2 intervals and lapses; dashboard aggregates and 14-day history. |
 | `tests/test_coach_api.py` | 9 | Every coach page renders; topic answer form returns rubric feedback; coding run returns test results; interview and company flows over HTTP; JSON endpoints; 404s. |
+| `tests/test_coach_prep.py` | 9 | Company+role prep maps AI roles to GenAI concepts; identical concepts for the same role at another company; every generated question is PREDICTED with a non-empty answer; only pasted text becomes REPORTED; no VERIFIED claim without a fetched page; uncovered skills are gaps, not invented lessons; repeating a prep creates no duplicates; the latest plan renders over HTTP. |
 
 A running-server check (`python scripts/coach_smoke.py`) requested all 12 coach
 pages plus the topic detail page and received HTTP 200 with HTML for each.

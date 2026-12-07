@@ -35,6 +35,17 @@ DEFAULT_SYNONYMS: dict[str, list[str]] = {
     "Git": ["git", "github", "version control"],
     "SQLite": ["sqlite"],
     "Supabase": ["supabase"],
+    "JavaScript": ["javascript", "js", "typescript"],
+    "React": ["react", "react.js", "next.js"],
+    "Statistics": ["statistics", "statistical"],
+    "Deep learning": ["deep learning", "neural network", "neural networks", "cnn", "rnn", "transformer"],
+    "NLP": ["nlp", "natural language processing"],
+    "Prompt engineering": ["prompt engineering", "prompting"],
+    "Docker": ["docker", "containerisation", "containerization"],
+    "AWS": ["aws", "amazon web services"],
+    "GCP": ["gcp", "google cloud"],
+    "Azure": ["azure"],
+    "Airflow": ["airflow"],
 }
 
 # Curriculum topic tags used for matching. Deliberately explicit: a

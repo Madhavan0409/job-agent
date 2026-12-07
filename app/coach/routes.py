@@ -14,7 +14,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.coach import company as company_tools
-from app.coach import interviewer, progress
+from app.coach import interviewer, prep as prep_tools, progress
 from app.coach.coding import run_submission
 from app.coach.content import EXERCISES, QUESTIONS, TOPICS
 from app.coach.evaluation import DIMENSION_LABELS, evaluate_answer
@@ -846,6 +846,7 @@ def company_detail(slug: str, request: Request, session: Session = Depends(get_s
     if research is None:
         raise HTTPException(404, "Company not found")
     questions = company_tools.company_questions(session, research.id)
+    plan = prep_tools.latest_plan(session, research.id)
     ctx = _ctx(
         session,
         request,
@@ -853,8 +854,49 @@ def company_detail(slug: str, request: Request, session: Session = Depends(get_s
         research=research,
         questions=questions,
         counts=company_tools.evidence_counts(questions),
+        plan=plan,
     )
     return render(request, "company_detail.html", ctx)
+
+
+@router.post("/company/{slug}/prep")
+def company_prep(
+    slug: str,
+    request: Request,
+    role: str = Form(...),
+    jd_text: str = Form(""),
+    report_text: str = Form(""),
+    source_url: str = Form(""),
+    fetch: str = Form(""),
+    max_questions: int = Form(20),
+    session: Session = Depends(get_session),
+):
+    _profile(session)
+    research = session.scalar(select(CompanyResearch).where(CompanyResearch.slug == slug))
+    if research is None:
+        raise HTTPException(404, "Company not found")
+    try:
+        plan = prep_tools.build_role_prep(
+            session,
+            research.company,
+            role,
+            jd_text=jd_text.strip(),
+            report_text=report_text.strip(),
+            source_url=source_url.strip(),
+            fetch=bool(fetch),
+            max_questions=max(1, min(int(max_questions or 20), 40)),
+        )
+    except ValueError as exc:
+        return _redirect(f"/coach/company/{slug}", str(exc), error=True)
+    session.commit()
+    return _redirect(
+        f"/coach/company/{slug}",
+        (
+            f"Prep for {plan.role}: {plan.created_questions} predicted question(s), "
+            f"{len(plan.concepts)} concept(s), {len(plan.gaps)} uncovered skill(s). "
+            "No company question bank was claimed."
+        ),
+    )
 
 
 @router.post("/company/{slug}/reported")

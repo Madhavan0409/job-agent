@@ -103,6 +103,12 @@ job the agent discovered can become a preparation plan without any copy-paste.
 - **Company research** classified `VERIFIED` / `REPORTED` / `PREDICTED`, each
   with a source URL or an explicit "no source" label. Predicted questions come
   from the job description and are never presented as company-endorsed.
+- **Dynamic role prep**: enter a company and role (for example Google, AI
+  Developer) and the coach builds a concept plan from the authored curriculum,
+  technical questions with full model answers, five behavioural questions with
+  STAR guidance from your profile, and an explicit list of uncovered skills.
+  Pasted candidate reports add `REPORTED` questions; only a fetched official
+  page can add `VERIFIED` statements.
 - **Job plans** are created only when an application is `interview_scheduled`.
   A discovered job is not treated as an interview.
 - **Daily plan** of 3–4 hours (60/45/45/30/30 by default, adjustable) and a
@@ -300,7 +306,7 @@ A Playwright end-to-end test drives the local ATS harness at `127.0.0.1`:
 - pauses on a simulated CAPTCHA instead of bypassing it
 - never clicks Submit in dry-run mode
 
-The combined suite is **218 passed** (127 agent + 91 coach) — see **[docs/TEST_RESULTS.md](docs/TEST_RESULTS.md)**.
+The combined suite is **227 passed** (127 agent + 91 coach + 9 dynamic prep) — see **[docs/TEST_RESULTS.md](docs/TEST_RESULTS.md)**.
 
 ---
 

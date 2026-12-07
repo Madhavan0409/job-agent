@@ -177,6 +177,39 @@ says "evidence unavailable" and shows only the JD-derived predictions.
 
 ![Company research](screenshots/coach-company.png)
 
+### Dynamic role prep (company + role)
+
+`/coach/company/{slug}` has a **Build a role prep pack** form (CLI:
+`python -m app.coach.cli prep "Google" --role "AI Developer"`). Given a
+company and a role, optionally a job description, an official URL and a pasted
+candidate report, it produces:
+
+1. **Concepts to learn** — ranked authored topics, balanced across tracks
+   (max 4 per track), each with level, estimated minutes and a link to the
+   full lesson. Generic role families (AI/ML, data analyst, data engineer,
+   Python/backend, frontend, DevOps) add canonical skills; no employer list is
+   hardcoded.
+2. **Technical questions with answers** — one or two authored bank questions
+   per concept, with the full interview answer, follow-ups, common mistakes
+   and must-mention criteria. When a topic has no bank question, a question is
+   derived from the authored explanation and key points instead of inventing
+   content.
+3. **Behavioural questions** — five role templates with STAR guidance
+   grounded in `config/profile.yaml` projects. If the profile has no project
+   for a skill, the guidance says so honestly.
+4. **Gaps** — skills with no authored topic anywhere in the curriculum are
+   listed as gaps, never filled with fabricated lessons.
+5. **Reported questions** — only the questions actually present in the text
+   you pasted, labelled REPORTED with your source URL.
+6. **Verified statements** — only when the official URL was fetched and it
+   documents the process.
+
+A company's real question bank is not public. The pack therefore never says
+"Google asked this"; it says which items are predicted practice, which came
+from your report and which (if any) a company page proved.
+
+![Dynamic role prep](screenshots/coach-prep.jpeg)
+
 ---
 
 ## 6. Job Agent integration

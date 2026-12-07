@@ -434,6 +434,36 @@ class LearningProgress(Base):
 
 
 # --------------------------------------------------------------------------
+# 16. role_prep_plans
+# --------------------------------------------------------------------------
+class RolePrepPlan(TimestampMixin, Base):
+    """One dynamic company+role preparation pack.
+
+    Concepts point at authored curriculum topics. Questions generated for
+    the pack live in ``company_question_bank`` and are always PREDICTED
+    unless the user supplied a report (REPORTED) or a company page proved a
+    statement (VERIFIED).
+    """
+
+    __tablename__ = "role_prep_plans"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    company_research_id: Mapped[int] = mapped_column(
+        ForeignKey("company_research.id", ondelete="CASCADE"), index=True
+    )
+    company: Mapped[str] = mapped_column(String(160), default="")
+    role: Mapped[str] = mapped_column(String(160), default="")
+    jd_text: Mapped[str] = mapped_column(Text, default="")
+    skills: Mapped[list[str]] = mapped_column(JSON, default=list)
+    concepts: Mapped[list[dict[str, Any]]] = mapped_column(JSON, default=list)
+    gaps: Mapped[list[str]] = mapped_column(JSON, default=list)
+    notes: Mapped[list[str]] = mapped_column(JSON, default=list)
+    created_questions: Mapped[int] = mapped_column(Integer, default=0)
+    reported_questions: Mapped[int] = mapped_column(Integer, default=0)
+    verified_rounds: Mapped[int] = mapped_column(Integer, default=0)
+
+
+# --------------------------------------------------------------------------
 # Convenience indexes / constants
 # --------------------------------------------------------------------------
 EVIDENCE_LEVELS = ("VERIFIED", "REPORTED", "PREDICTED")

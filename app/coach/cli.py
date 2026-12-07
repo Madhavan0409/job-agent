@@ -18,6 +18,7 @@ from typing import Sequence
 from app.coach import progress
 from app.coach.company import research_company
 from app.coach.integration import sync_plans
+from app.coach.prep import build_role_prep
 from app.coach.seed import get_or_create_profile, seed_all
 from app.db.base import init_db, session_scope
 
@@ -58,6 +59,42 @@ def _research(company: str, website: str, careers: str, jd: str, fetch: bool) ->
     print(json.dumps(payload, indent=2))
 
 
+def _prep(
+    company: str,
+    role: str,
+    jd: str,
+    report: str,
+    url: str,
+    fetch: bool,
+    max_questions: int,
+) -> None:
+    init_db()
+    with session_scope() as session:
+        seed_all(session)
+        plan = build_role_prep(
+            session,
+            company,
+            role,
+            jd_text=jd,
+            report_text=report,
+            source_url=url,
+            fetch=fetch,
+            max_questions=max_questions,
+        )
+        payload = {
+            "company": plan.company,
+            "role": plan.role,
+            "skills": plan.skills,
+            "concepts": plan.concepts,
+            "gaps": plan.gaps,
+            "created_questions": plan.created_questions,
+            "reported_questions": plan.reported_questions,
+            "verified_rounds": plan.verified_rounds,
+            "notes": plan.notes,
+        }
+    print(json.dumps(payload, indent=2))
+
+
 def _stats() -> None:
     init_db()
     with session_scope() as session:
@@ -74,6 +111,11 @@ def _stats() -> None:
 
 
 def main(argv: Sequence[str] | None = None) -> int:
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(encoding="utf-8", errors="replace")
+        except (AttributeError, OSError):
+            pass
     parser = argparse.ArgumentParser(prog="python -m app.coach.cli", description=__doc__)
     sub = parser.add_subparsers(dest="command", required=True)
 
@@ -87,6 +129,17 @@ def main(argv: Sequence[str] | None = None) -> int:
     research.add_argument("--careers", default="")
     research.add_argument("--jd", default="", help="Job description text or a path to a text file.")
     research.add_argument("--no-fetch", action="store_true", help="Do not perform network requests.")
+
+    prep = sub.add_parser(
+        "prep", help="Build a dynamic role prep pack: concepts, questions and answers."
+    )
+    prep.add_argument("company")
+    prep.add_argument("--role", required=True, help="Target role, for example “AI Developer”.")
+    prep.add_argument("--jd", default="", help="Job description text or a path to a text file.")
+    prep.add_argument("--report", default="", help="Pasted candidate report text or a file path.")
+    prep.add_argument("--url", default="", help="Official company URL (optional).")
+    prep.add_argument("--fetch", action="store_true", help="Allow fetching the official URL.")
+    prep.add_argument("--max-questions", type=int, default=20)
 
     args = parser.parse_args(argv)
     if args.command == "seed":
@@ -106,6 +159,29 @@ def main(argv: Sequence[str] | None = None) -> int:
         except OSError:
             jd_text = args.jd
         _research(args.company, args.website, args.careers, jd_text, not args.no_fetch)
+    elif args.command == "prep":
+        from pathlib import Path
+
+        def _read(value: str) -> str:
+            if not value:
+                return ""
+            try:
+                candidate = Path(value)
+                if candidate.exists() and candidate.is_file():
+                    return candidate.read_text(encoding="utf-8", errors="replace")
+            except OSError:
+                pass
+            return value
+
+        _prep(
+            args.company,
+            args.role,
+            _read(args.jd),
+            _read(args.report),
+            args.url,
+            args.fetch,
+            max(1, min(args.max_questions, 40)),
+        )
     else:  # pragma: no cover - argparse enforces the choices
         parser.print_help()
         return 2

@@ -34,6 +34,77 @@
 <div class="split">
   <div class="stack">
     <div class="card">
+      <h2>Build a role prep pack</h2>
+      <p class="subtle">Enter a company and role (for example Google, AI Developer). The coach maps
+        the role to authored concepts, writes practice questions with full answers, and adds
+        behavioural questions. A company's real question bank is not public: generated questions are
+        <span class="pill predicted">PREDICTED</span>, never claimed as asked by the company.</p>
+      <form method="post" action="/coach/company/{{ research.slug }}/prep" class="form-grid">
+        <div>
+          <label for="role">Role</label>
+          <input id="role" name="role" required placeholder="AI Developer" value="{{ plan.role if plan else '' }}">
+        </div>
+        <div>
+          <label for="jd_text">Job description text (optional)</label>
+          <textarea id="jd_text" name="jd_text" placeholder="Paste the JD to target the concepts and questions more precisely."></textarea>
+        </div>
+        <div>
+          <label for="prep_url">Official company URL (optional)</label>
+          <input id="prep_url" name="source_url" placeholder="https://careers.example.com">
+        </div>
+        <div>
+          <label for="report_text">Reported interview questions (optional)</label>
+          <textarea id="report_text" name="report_text" placeholder="Paste a candidate experience. Only questions in the pasted text are stored, labelled REPORTED."></textarea>
+        </div>
+        <div>
+          <label for="max_questions">Maximum curriculum questions</label>
+          <input id="max_questions" name="max_questions" type="number" min="1" max="40" value="20">
+        </div>
+        <div class="row">
+          <label class="inline-form" style="text-transform:none; letter-spacing:0; margin:0">
+            <input type="checkbox" name="fetch" value="1" style="width:auto">
+            Fetch the official URL (only then can a statement be VERIFIED)
+          </label>
+        </div>
+        <div><button class="btn primary" type="submit">Build prep pack</button></div>
+      </form>
+    </div>
+
+    {% if plan %}
+    <div class="card">
+      <h2>Prep plan: {{ plan.role }}</h2>
+      <p class="muted small">Skills detected: {{ plan.skills|join(', ') if plan.skills else 'none from the role or JD' }}</p>
+      {% if plan.gaps %}
+      <div class="callout warn">
+        No authored topic yet for: {{ plan.gaps|join(', ') }}. These are listed as gaps, not filled with invented content.
+      </div>
+      {% endif %}
+      <h3>Concepts to learn</h3>
+      <table class="table">
+        <thead><tr><th>Concept</th><th>Level</th><th>Time</th><th>Why</th></tr></thead>
+        <tbody>
+          {% for concept in plan.concepts %}
+          <tr>
+            <td><a href="{{ concept.learn_url }}">{{ concept.title }}</a>
+              <div class="muted small">{{ concept.track|replace('_', ' ') }}</div>
+            </td>
+            <td class="small">{{ concept.level }}</td>
+            <td class="small">{{ concept.est_minutes }} min</td>
+            <td class="muted small">{{ concept.why }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% if plan.notes %}
+      <h3>How to read this plan</h3>
+      <ul class="muted small">
+        {% for note in plan.notes %}<li>{{ note }}</li>{% endfor %}
+      </ul>
+      {% endif %}
+    </div>
+    {% endif %}
+
+    <div class="card">
       <h2>Question bank</h2>
       {% if questions %}
       {% for question in questions %}
