@@ -1,0 +1,243 @@
+{% extends "base.html" %}
+{% block title %}Interview #{{ interview.id }} · Coach{% endblock %}
+{% block head %}<link rel="stylesheet" href="/coach-static/coach.css">{% endblock %}
+{% block content %}
+{% set coach_page = 'interview' %}
+{% include "partials/coach_nav.html" %}
+
+<section class="coach-hero">
+  <div>
+    <span class="pill accent">{{ interview.format|replace('_', ' ')|title }}</span>
+    <span class="pill">{{ interview.mode }}</span>
+    {% if interview.company %}<span class="pill">{{ interview.company }}</span>{% endif %}
+    <h1 style="margin-top:8px">Interview #{{ interview.id }}</h1>
+    <p>
+      {{ interview.current_index }} of {{ interview.total_questions }} questions answered.
+      {% if interview.status == 'completed' %}Completed {{ interview.ended_at|short_dt }}.{% endif %}
+    </p>
+  </div>
+  <div class="hero-actions" style="align-items:center">
+    {% if interview.status == 'active' and remaining is not none %}
+    <span class="timer" data-countdown="{{ remaining }}">{{ '%02d:%02d'|format(remaining // 60, remaining % 60) }}</span>
+    {% endif %}
+    {% if interview.score is not none %}
+    <div class="score-ring {{ interview.score|score_class }}">{{ interview.score|round|int }}</div>
+    {% endif %}
+  </div>
+</section>
+
+<div class="progress-line" style="margin-bottom:16px">
+  <div class="bar {{ interview.score|score_class if interview.score is not none else '' }}"><span style="width: {{ pct }}%"></span></div>
+  <span>{{ pct }}% complete</span>
+</div>
+
+<div class="split">
+  <div class="stack">
+    {% if last and detail %}
+    <div class="card" id="last-answer">
+      <div class="row between" style="align-items:flex-start">
+        <div>
+          <h2 style="margin:0 0 4px">Feedback on question {{ last.position }}</h2>
+          <div class="muted small">{{ last.prompt }}</div>
+        </div>
+        <div class="score-ring {{ last.score|score_class }}" style="width:76px;height:76px;font-size:20px;border-width:5px">
+          {{ last.score|round|int }}
+        </div>
+      </div>
+
+      <div class="dims" style="margin-top:14px">
+        {% for key, value in last.dimension_scores.items() %}
+        <div class="dim">
+          <span>{{ key|title }}</span>
+          <div class="bar {{ value|score_class }}"><span style="width: {{ value }}%"></span></div>
+          <span class="value">{{ value|round|int }}</span>
+        </div>
+        {% endfor %}
+      </div>
+
+      <div class="grid two" style="margin-top:14px">
+        <div>
+          {% if last.correct_points %}
+          <h3>What worked</h3>
+          <ul>{% for point in last.correct_points %}<li>{{ point }}</li>{% endfor %}</ul>
+          {% endif %}
+          {% if last.missing_points %}
+          <h3>Missing</h3>
+          <ul>{% for point in last.missing_points %}<li>{{ point }}</li>{% endfor %}</ul>
+          {% endif %}
+        </div>
+        <div>
+          {% if last.incorrect_points %}
+          <h3>Incorrect or unsupported</h3>
+          <ul>{% for point in last.incorrect_points %}<li>{{ point }}</li>{% endfor %}</ul>
+          {% endif %}
+          {% if last.corrections %}
+          <h3>Corrections</h3>
+          <ul>{% for point in last.corrections %}<li>{{ point }}</li>{% endfor %}</ul>
+          {% endif %}
+        </div>
+      </div>
+
+      <h3 style="margin-top:12px">Model answer</h3>
+      <div class="answer-levels">
+        <div class="level simple">
+          <h4>Simple</h4>
+          <p>{{ detail.simple_answer }}</p>
+        </div>
+        <div class="level interview">
+          <h4>Interview-ready</h4>
+          <p>{{ detail.interview_answer }}</p>
+        </div>
+        {% if detail.advanced_answer %}
+        <div class="level advanced">
+          <h4>Advanced</h4>
+          <p>{{ detail.advanced_answer }}</p>
+        </div>
+        {% endif %}
+      </div>
+
+      {% if detail.keywords %}
+      <h3 style="margin-top:12px">Keywords</h3>
+      <div class="chips">{% for word in detail.keywords %}<span class="chip">{{ word }}</span>{% endfor %}</div>
+      {% endif %}
+
+      <div class="callout" style="margin-top:12px">
+        <strong>Follow-up the interviewer would ask:</strong> {{ last.followup }}
+      </div>
+      {% if detail.topic %}
+      <a class="btn small" style="margin-top:10px" href="/coach/learn/{{ detail.topic.slug }}">Study {{ detail.topic.title }}</a>
+      {% endif %}
+    </div>
+    {% endif %}
+
+    {% if interview.status == 'active' and question %}
+    <div class="card">
+      <div class="row between">
+        <h2 style="margin:0">Question {{ question.position }} of {{ question.total }}</h2>
+        <span class="pill">{{ question.difficulty }}</span>
+      </div>
+      <p class="muted small" style="margin:6px 0 12px">
+        {{ question.topic or 'General' }}
+        {% if question.evidence %}<span class="pill {{ question.evidence|lower }}">{{ question.evidence }}</span>{% endif %}
+      </p>
+      <p style="font-size:17px; font-weight:600">{{ question.prompt }}</p>
+      <div class="callout" style="margin-bottom:12px">
+        <strong>What the interviewer is testing:</strong> {{ question.interviewer_goal }}
+      </div>
+      <form method="post" action="/coach/interview/{{ interview.id }}/answer">
+        <textarea class="answer-box" name="answer" id="interview-answer"
+                  placeholder="Answer as you would speak it: definition, mechanism, example, limitation."></textarea>
+        <div class="row between" style="margin-top:10px">
+          <span class="muted small" data-counter-for="interview-answer">0 characters</span>
+          <button class="btn primary" type="submit">Submit answer</button>
+        </div>
+      </form>
+      <form method="post" action="/coach/interview/{{ interview.id }}/finish" style="margin-top:8px">
+        <button class="btn small" type="submit" data-confirm="Finish early? Unanswered questions will count as zero.">Finish early</button>
+      </form>
+    </div>
+    {% endif %}
+
+    {% if interview.status == 'completed' %}
+    <div class="card">
+      <h2>Summary</h2>
+      <p>{{ interview.summary }}</p>
+      {% if interview.dimension_scores %}
+      <div class="dims" style="margin-top:10px">
+        {% for key, value in interview.dimension_scores.items() %}
+        <div class="dim">
+          <span>{{ key|title }}</span>
+          <div class="bar {{ value|score_class }}"><span style="width: {{ value }}%"></span></div>
+          <span class="value">{{ value|round|int }}</span>
+        </div>
+        {% endfor %}
+      </div>
+      {% endif %}
+      <div class="row" style="margin-top:14px">
+        <a class="btn primary" href="/coach/interview">Start another</a>
+        <a class="btn" href="/coach/mistakes">Explain my mistakes</a>
+        <a class="btn" href="/coach/progress">Progress</a>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>All answers</h2>
+      {% for answer in answers %}
+      <div class="qa">
+        <div class="row between">
+          <div class="prompt">{{ answer.position }}. {{ answer.prompt }}</div>
+          <span class="score {{ answer.score|score_class }}">{{ answer.score|round|int }}%</span>
+        </div>
+        <details>
+          <summary>Your answer and the feedback</summary>
+          <p style="white-space:pre-wrap; margin-top:8px">{{ answer.answer_text }}</p>
+          {% if answer.missing_points %}
+          <h3>Missing</h3>
+          <ul>{% for point in answer.missing_points %}<li>{{ point }}</li>{% endfor %}</ul>
+          {% endif %}
+          {% if answer.corrections %}
+          <h3>Corrections</h3>
+          <ul>{% for point in answer.corrections %}<li>{{ point }}</li>{% endfor %}</ul>
+          {% endif %}
+          <h3>Model answer</h3>
+          <p>{{ answer.improved_answer }}</p>
+        </details>
+      </div>
+      {% endfor %}
+    </div>
+    {% endif %}
+
+    {% if interview.status == 'active' and not question %}
+    <div class="card">
+      <div class="empty">There is no question left. Submitting the session…</div>
+    </div>
+    {% endif %}
+  </div>
+
+  <div class="stack">
+    <div class="card">
+      <h3>Answer structure</h3>
+      <p class="muted small">Use this for every question:</p>
+      <ol class="small" style="padding-left:18px; margin:0">
+        <li><strong>Define</strong> it in one sentence.</li>
+        <li><strong>Explain the mechanism</strong> — why it works.</li>
+        <li><strong>Give a concrete example</strong> from a project or a real dataset.</li>
+        <li><strong>Name a limitation or trade-off.</strong></li>
+      </ol>
+      <p class="muted small" style="margin-top:8px">The evaluator rewards all four. Keyword lists without a mechanism are capped.</p>
+    </div>
+
+    <div class="card">
+      <h3>Scoring weights</h3>
+      <table class="table">
+        <tbody>
+          <tr><td>Technical correctness</td><td>35%</td></tr>
+          <tr><td>Conceptual understanding</td><td>20%</td></tr>
+          <tr><td>Practical knowledge</td><td>20%</td></tr>
+          <tr><td>Clarity</td><td>15%</td></tr>
+          <tr><td>Structure and completeness</td><td>10%</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="card">
+      <h3>Transcript</h3>
+      {% if interview.transcript %}
+      <table class="table">
+        <thead><tr><th>#</th><th>Score</th></tr></thead>
+        <tbody>
+          {% for item in interview.transcript %}
+          <tr>
+            <td class="small">{{ item.prompt[:80] }}</td>
+            <td><span class="score {{ item.score|score_class }}">{{ item.score|round|int }}%</span></td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% else %}
+      <div class="empty">No answers yet.</div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

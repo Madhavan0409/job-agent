@@ -1,0 +1,525 @@
+"""Runnable coding exercises.
+
+Each exercise declares how it is evaluated:
+
+* ``python``  – the submitted module exposes ``entrypoint``; the harness
+  calls it with each case's args and compares JSON values.
+* ``sql``     – the submitted query runs against a seeded in-memory
+  SQLite database and its rows are compared.
+* ``static``  – no execution; a rubric reviews the code for required
+  constructs and anti-patterns. Used for framework configuration.
+"""
+
+from __future__ import annotations
+
+from typing import Any
+
+
+def E(
+    slug: str,
+    title: str,
+    track: str,
+    difficulty: str,
+    prompt: str,
+    starter: str,
+    solution: str,
+    explanation: str,
+    complexity: str,
+    narrative: str,
+    cases: list[dict[str, Any]] | None = None,
+    harness: str = "python",
+    entrypoint: str = "solve",
+    setup_sql: str = "",
+    tags: list[str] | None = None,
+    est: int = 20,
+) -> dict[str, Any]:
+    return {
+        "slug": slug,
+        "title": title,
+        "track": track,
+        "difficulty": difficulty,
+        "prompt": prompt,
+        "starter_code": starter,
+        "solution_code": solution,
+        "explanation": explanation,
+        "complexity": complexity,
+        "interview_narrative": narrative,
+        "cases": cases or [],
+        "harness": harness,
+        "entrypoint": entrypoint,
+        "setup_sql": setup_sql,
+        "tags": tags or [],
+        "est_minutes": est,
+    }
+
+
+EXERCISES: list[dict[str, Any]] = [
+    E(
+        "py-two-sum",
+        "Two Sum",
+        "python",
+        "beginner",
+        "Given a list of integers `nums` and an integer `target`, return the indices of the two numbers "
+        "that add up to target. Exactly one solution exists, and you may not use the same element twice. "
+        "Aim for O(n) time.",
+        "def solve(nums, target):\n    # return [i, j]\n    pass\n",
+        "def solve(nums, target):\n    seen = {}\n    for i, value in enumerate(nums):\n        need = target - value\n        if need in seen:\n            return [seen[need], i]\n        seen[value] = i\n    return []\n",
+        "Store each value's index in a dictionary as you scan. For the current value, check whether "
+        "`target - value` was seen earlier. That turns the nested-loop O(n²) search into O(n).",
+        "Time O(n), space O(n) for the index map.",
+        "Start by stating the brute force O(n²), then say you can trade memory for time with a hash map. "
+        "Mention the single-pass variant and that it avoids returning the same index twice.",
+        cases=[
+            {"args": [[2, 7, 11, 15], 9], "expected": [0, 1]},
+            {"args": [[3, 2, 4], 6], "expected": [1, 2]},
+            {"args": [[3, 3], 6], "expected": [0, 1]},
+            {"args": [[-1, -2, -3, -4, -5], -8], "expected": [2, 4]},
+        ],
+        tags=["hash map", "arrays"],
+    ),
+    E(
+        "py-word-frequency",
+        "Word frequency",
+        "python",
+        "beginner",
+        "Given a string, return a dictionary mapping each lowercased word to its count. Words are "
+        "separated by whitespace and punctuation should be stripped from the edges of each word.",
+        "import re\n\ndef solve(text):\n    # return {word: count}\n    pass\n",
+        "import re\n\ndef solve(text):\n    words = re.findall(r\"[a-z0-9']+\", text.lower())\n    counts = {}\n    for word in words:\n        counts[word] = counts.get(word, 0) + 1\n    return counts\n",
+        "Normalise case, extract words with a regex, and count with a dictionary. This is the "
+        "hand-written equivalent of `collections.Counter`. The regex avoids punctuation artefacts and "
+        "keeps apostrophes inside words.",
+        "Time O(n) in the length of the text, space O(k) for k distinct words.",
+        "Mention that in real code you would use `Counter(re.findall(...))`. In an interview, clarify "
+        "what counts as a word before writing code.",
+        cases=[
+            {"args": ["the cat and the dog"], "expected": {"the": 2, "cat": 1, "and": 1, "dog": 1}},
+            {"args": ["Hello, hello! World."], "expected": {"hello": 2, "world": 1}},
+            {"args": [""], "expected": {}},
+        ],
+        tags=["dict", "regex", "strings"],
+    ),
+    E(
+        "py-flatten",
+        "Flatten a nested list",
+        "python",
+        "intermediate",
+        "Flatten an arbitrarily nested list of integers into a single list, preserving order. Do not use "
+        "a built-in flatten helper.",
+        "def solve(nested):\n    # return a flat list\n    pass\n",
+        "def solve(nested):\n    out = []\n    for item in nested:\n        if isinstance(item, list):\n            out.extend(solve(item))\n        else:\n            out.append(item)\n    return out\n",
+        "Recursion is natural here: if an element is a list, flatten it and extend the result; otherwise "
+        "append it. An iterative stack avoids recursion depth limits for very deep nesting.",
+        "Time O(n) over all elements, space O(d) recursion depth plus O(n) output.",
+        "Explain the base case and the recursive case, then offer the iterative stack version as the "
+        "production-safe alternative for deep input.",
+        cases=[
+            {"args": [[1, [2, [3, 4]], 5]], "expected": [1, 2, 3, 4, 5]},
+            {"args": [[]], "expected": []},
+            {"args": [[[1], [[2]], 3]], "expected": [1, 2, 3]},
+            {"args": [[1, 2, 3]], "expected": [1, 2, 3]},
+        ],
+        tags=["recursion", "lists"],
+    ),
+    E(
+        "py-anagram",
+        "Valid anagram",
+        "python",
+        "beginner",
+        "Return True if two strings are anagrams of each other, ignoring case and spaces. Otherwise "
+        "return False.",
+        "def solve(a, b):\n    pass\n",
+        "def solve(a, b):\n    clean = lambda s: sorted(s.replace(' ', '').lower())\n    return clean(a) == clean(b)\n",
+        "Two strings are anagrams if their character multisets are equal. Sorting normalises order; a "
+        "Counter is the O(n) alternative. Handle case and spaces explicitly.",
+        "Sorting is O(n log n); Counter is O(n). Space O(n).",
+        "State the normalisation rules first, then compare the sorting solution with the counting "
+        "solution and explain when each is preferable.",
+        cases=[
+            {"args": ["listen", "silent"], "expected": True},
+            {"args": ["Dormitory", "dirty room"], "expected": True},
+            {"args": ["abc", "abd"], "expected": False},
+            {"args": ["", ""], "expected": True},
+        ],
+        tags=["strings", "sorting", "counter"],
+    ),
+    E(
+        "py-group-anagrams",
+        "Group anagrams",
+        "python",
+        "intermediate",
+        "Given a list of strings, group the anagrams together. Return a list of groups; the order of "
+        "groups and of items within a group does not matter.",
+        "def solve(words):\n    # return list of lists\n    pass\n",
+        "from collections import defaultdict\n\ndef solve(words):\n    groups = defaultdict(list)\n    for word in words:\n        key = tuple(sorted(word.lower()))\n        groups[key].append(word)\n    return list(groups.values())\n",
+        "Use a canonical key for each anagram class — the sorted characters — and bucket words by that "
+        "key in a dictionary of lists. This avoids comparing every pair, which would be O(n²).",
+        "Time O(n · k log k) for n words of length k. Space O(n · k).",
+        "Explain why sorting each word is cheaper than comparing all pairs, and how a character-count "
+        "key avoids the log factor.",
+        cases=[
+            {"args": [["eat", "tea", "tan", "ate", "nat", "bat"]], "expected": [["eat", "tea", "ate"], ["tan", "nat"], ["bat"]]},
+            {"args": [[""]], "expected": [[""]]},
+            {"args": [["a"]], "expected": [["a"]]},
+        ],
+        tags=["dict", "sorting"],
+    ),
+    E(
+        "py-batches",
+        "Batch an iterable",
+        "python",
+        "intermediate",
+        "Write a generator-free function `solve(items, size)` that splits a sequence into consecutive "
+        "batches of at most `size`. The last batch may be shorter. Raise ValueError if size < 1.",
+        "def solve(items, size):\n    # return a list of batches\n    pass\n",
+        "def solve(items, size):\n    if size < 1:\n        raise ValueError('size must be positive')\n    return [list(items[i:i + size]) for i in range(0, len(items), size)]\n",
+        "Use range with a step of `size` and slice. In production, a generator avoids materialising "
+        "everything, which matters when embedding a large corpus.",
+        "Time O(n), space O(n) because every item appears in the output.",
+        "Mention the generator variant and why batching matters for API rate limits and memory.",
+        cases=[
+            {"args": [[1, 2, 3, 4, 5], 2], "expected": [[1, 2], [3, 4], [5]]},
+            {"args": [[], 3], "expected": []},
+            {"args": [[1, 2, 3], 3], "expected": [[1, 2, 3]]},
+        ],
+        tags=["slicing", "generators", "batching"],
+    ),
+    E(
+        "py-merge-intervals",
+        "Merge intervals",
+        "python",
+        "intermediate",
+        "Given a list of [start, end] intervals, merge all overlapping intervals and return the result "
+        "sorted by start.",
+        "def solve(intervals):\n    pass\n",
+        "def solve(intervals):\n    if not intervals:\n        return []\n    intervals = sorted(intervals)\n    merged = [list(intervals[0])]\n    for start, end in intervals[1:]:\n        if start <= merged[-1][1]:\n            merged[-1][1] = max(merged[-1][1], end)\n        else:\n            merged.append([start, end])\n    return merged\n",
+        "Sort by start, then scan once. If the next interval starts before or at the current end, extend "
+        "the current end with the maximum. Otherwise start a new interval.",
+        "Time O(n log n) for sorting, space O(n) for the output.",
+        "Talk through the sort-first insight, then the single scan. Confirm the boundary case where one "
+        "interval contains another.",
+        cases=[
+            {"args": [[[1, 3], [2, 6], [8, 10], [15, 18]]], "expected": [[1, 6], [8, 10], [15, 18]]},
+            {"args": [[[1, 4], [4, 5]]], "expected": [[1, 5]]},
+            {"args": [[]], "expected": []},
+            {"args": [[[5, 6], [1, 2]]], "expected": [[1, 2], [5, 6]]},
+        ],
+        tags=["sorting", "intervals"],
+    ),
+    E(
+        "py-lru-cache",
+        "LRU cache",
+        "python",
+        "advanced",
+        "Implement an LRU cache class with `get(key)` and `put(key, value)` in O(1). Use an "
+        "OrderedDict or a dictionary plus a doubly linked list. The harness calls `solve(operations, "
+        "capacity)` where each operation is [\"put\", k, v] or [\"get\", k], and returns the list of get "
+        "results.",
+        "from collections import OrderedDict\n\nclass LRUCache:\n    def __init__(self, capacity):\n        pass\n\n    def get(self, key):\n        pass\n\n    def put(self, key, value):\n        pass\n\ndef solve(operations, capacity):\n    # return list of get() results, using None for misses\n    pass\n",
+        "from collections import OrderedDict\n\nclass LRUCache:\n    def __init__(self, capacity):\n        self.capacity = capacity\n        self.data = OrderedDict()\n\n    def get(self, key):\n        if key not in self.data:\n            return None\n        self.data.move_to_end(key)\n        return self.data[key]\n\n    def put(self, key, value):\n        if key in self.data:\n            self.data.move_to_end(key)\n        self.data[key] = value\n        if len(self.data) > self.capacity:\n            self.data.popitem(last=False)\n\ndef solve(operations, capacity):\n    cache = LRUCache(capacity)\n    out = []\n    for op in operations:\n        if op[0] == 'put':\n            cache.put(op[1], op[2])\n        else:\n            out.append(cache.get(op[1]))\n    return out\n",
+        "A hash map gives O(1) lookup, but eviction needs ordering. `OrderedDict.move_to_end` makes a key "
+        "most-recent, and `popitem(last=False)` removes the least-recent. A hand-rolled doubly linked "
+        "list plus map is the version interviewers often want to see.",
+        "Time O(1) per operation, space O(capacity).",
+        "Describe the two data structures and the invariant: map points to list nodes, list orders "
+        "recency. Then mention the OrderedDict shortcut as Python-specific.",
+        cases=[
+            {"args": [[["put", 1, 1], ["put", 2, 2], ["get", 1], ["put", 3, 3], ["get", 2]], 2], "expected": [1, None]},
+            {"args": [[["put", 1, 1], ["get", 1], ["get", 2]], 1], "expected": [1, None]},
+            {"args": [[["put", 1, 1], ["put", 2, 2], ["put", 3, 3], ["get", 1]], 2], "expected": [None]},
+        ],
+        tags=["design", "hash map", "linked list"],
+    ),
+    E(
+        "sql-top-customers",
+        "Top customers by revenue",
+        "sql",
+        "beginner",
+        "Given `customers(id, name)` and `orders(id, customer_id, amount)`, return each customer's name "
+        "and total revenue, highest first, excluding customers with no orders. Use a join and GROUP BY.",
+        "-- Write one SELECT query\n",
+        "SELECT c.name, SUM(o.amount) AS total\nFROM customers c\nJOIN orders o ON o.customer_id = c.id\nGROUP BY c.id, c.name\nORDER BY total DESC;\n",
+        "INNER JOIN drops customers without orders. Group by the customer key and name, sum the amounts, "
+        "then order by the aggregate. Grouping by id keeps two customers with the same name separate.",
+        "With an index on orders(customer_id), the join and grouping are roughly O(n log n) or better.",
+        "Explain why the join type matters, and why grouping by the primary key is safer than by name.",
+        cases=[
+            {
+                "sql": "SELECT c.name, SUM(o.amount) FROM customers c JOIN orders o ON o.customer_id = c.id GROUP BY c.id, c.name ORDER BY SUM(o.amount) DESC",
+                "expected": [["Asha", 250], ["Ravi", 150], ["Meera", 90]],
+                "ordered": True,
+            }
+        ],
+        harness="sql",
+        setup_sql="""
+CREATE TABLE customers (id INTEGER PRIMARY KEY, name TEXT);
+CREATE TABLE orders (id INTEGER PRIMARY KEY, customer_id INTEGER, amount REAL);
+INSERT INTO customers VALUES (1, 'Asha'), (2, 'Ravi'), (3, 'Meera'), (4, 'NoOrders');
+INSERT INTO orders VALUES (1, 1, 200), (2, 1, 50), (3, 2, 150), (4, 3, 90);
+""",
+        tags=["join", "group by"],
+    ),
+    E(
+        "sql-second-highest",
+        "Second highest salary",
+        "sql",
+        "intermediate",
+        "Given `employees(id, name, salary)`, return the second highest distinct salary. Return NULL if "
+        "it does not exist. Do not use LIMIT with an offset as your only tool; write a portable query.",
+        "-- Write one SELECT query\n",
+        "SELECT MAX(salary) AS second_highest\nFROM employees\nWHERE salary < (SELECT MAX(salary) FROM employees);\n",
+        "The inner query finds the maximum; the outer query finds the maximum below it. Using MAX twice "
+        "handles duplicates and returns NULL when there is no second value, without relying on LIMIT/OFFSET.",
+        "Two scans, O(n) each, with an index on salary giving O(log n) lookups.",
+        "Mention the LIMIT/OFFSET alternative and why the subquery version is more portable and safer "
+        "with ties.",
+        cases=[
+            {
+                "sql": "SELECT MAX(salary) FROM employees WHERE salary < (SELECT MAX(salary) FROM employees)",
+                "expected": [[60000]],
+                "ordered": True,
+            }
+        ],
+        harness="sql",
+        setup_sql="""
+CREATE TABLE employees (id INTEGER PRIMARY KEY, name TEXT, salary REAL);
+INSERT INTO employees VALUES (1, 'A', 50000), (2, 'B', 80000), (3, 'C', 80000), (4, 'D', 60000);
+""",
+        tags=["subquery", "aggregate"],
+    ),
+    E(
+        "sql-running-total",
+        "Running total by day",
+        "sql",
+        "advanced",
+        "Given `applications(id, applied_on, company)`, return each day with the number of applications "
+        "that day and the running total ordered by day. Use a window function.",
+        "-- Write one SELECT query\n",
+        "SELECT applied_on,\n       COUNT(*) AS daily_count,\n       SUM(COUNT(*)) OVER (ORDER BY applied_on) AS running_total\nFROM applications\nGROUP BY applied_on\nORDER BY applied_on;\n",
+        "GROUP BY collapses each day; the window SUM over the ordered daily counts accumulates them. "
+        "You can window an aggregate result, which is why SUM(COUNT(*)) OVER (...) works.",
+        "Sort plus a single pass after aggregation: O(n log n) for the group and sort.",
+        "Explain the logical order: GROUP BY first, window second, ORDER BY last. Distinguish this from "
+        "a window over raw rows.",
+        cases=[
+            {
+                "sql": "SELECT applied_on, COUNT(*), SUM(COUNT(*)) OVER (ORDER BY applied_on) FROM applications GROUP BY applied_on ORDER BY applied_on",
+                "expected": [["2026-01-01", 2, 2], ["2026-01-02", 1, 3], ["2026-01-03", 3, 6]],
+                "ordered": True,
+            }
+        ],
+        harness="sql",
+        setup_sql="""
+CREATE TABLE applications (id INTEGER PRIMARY KEY, applied_on TEXT, company TEXT);
+INSERT INTO applications VALUES
+ (1, '2026-01-01', 'A'), (2, '2026-01-01', 'B'),
+ (3, '2026-01-02', 'C'),
+ (4, '2026-01-03', 'A'), (5, '2026-01-03', 'D'), (6, '2026-01-03', 'E');
+""",
+        tags=["window function", "group by"],
+    ),
+    E(
+        "sql-latest-per-job",
+        "Latest application per job",
+        "sql",
+        "advanced",
+        "Given `applications(id, job_id, status, created_at)`, return one row per job: the latest "
+        "application's id, job_id and status. Use ROW_NUMBER in a CTE.",
+        "-- Write one SELECT query\n",
+        "WITH ranked AS (\n  SELECT id, job_id, status, created_at,\n         ROW_NUMBER() OVER (PARTITION BY job_id ORDER BY created_at DESC, id DESC) AS rn\n  FROM applications\n)\nSELECT id, job_id, status\nFROM ranked\nWHERE rn = 1\nORDER BY job_id;\n",
+        "Window functions are evaluated after WHERE, so the ranking must happen in a CTE or subquery "
+        "and the filter on `rn` goes outside. The id tie-breaker makes the result deterministic.",
+        "A sort per partition, O(n log n) overall; an index on (job_id, created_at DESC) helps.",
+        "Mention the filter-after-window rule and the deterministic tie-breaker, both common follow-ups.",
+        cases=[
+            {
+                "sql": "WITH ranked AS (SELECT id, job_id, status, ROW_NUMBER() OVER (PARTITION BY job_id ORDER BY created_at DESC, id DESC) rn FROM applications) SELECT id, job_id, status FROM ranked WHERE rn = 1 ORDER BY job_id",
+                "expected": [[2, 10, "interview"], [4, 11, "applied"]],
+                "ordered": True,
+            }
+        ],
+        harness="sql",
+        setup_sql="""
+CREATE TABLE applications (id INTEGER PRIMARY KEY, job_id INTEGER, status TEXT, created_at TEXT);
+INSERT INTO applications VALUES
+ (1, 10, 'applied', '2026-01-01'),
+ (2, 10, 'interview', '2026-01-05'),
+ (3, 11, 'applied', '2026-01-02'),
+ (4, 11, 'applied', '2026-01-04');
+""",
+        tags=["window function", "cte"],
+    ),
+    E(
+        "pd-missing-values",
+        "Fill missing values by group",
+        "python",
+        "intermediate",
+        "Given a DataFrame with columns `department` and `salary`, fill missing salaries with the median "
+        "salary of the same department, then return the salary column as a list. If a department is "
+        "entirely missing, leave those values as None.",
+        "import pandas as pd\n\ndef solve(df):\n    # return list of filled salaries\n    pass\n",
+        "import pandas as pd\n\ndef solve(df):\n    filled = df.copy()\n    filled['salary'] = filled.groupby('department')['salary'].transform(\n        lambda s: s.fillna(s.median())\n    )\n    return [None if pd.isna(v) else float(v) for v in filled['salary']]\n",
+        "`groupby().transform()` returns a series aligned to the original index, which lets you fill "
+        "within each group without merging. A copy avoids mutating the caller's frame.",
+        "Time O(n log n) due to per-group sorting for the median; space O(n).",
+        "Explain transform versus apply, and why imputing within groups is better than a global median.",
+        cases=[
+            {
+                "args": [{"department": ["A", "A", "A", "B", "B"], "salary": [10.0, None, 30.0, None, None]}],
+                "expected": [10.0, 20.0, 30.0, None, None],
+                "dataframe": True,
+            }
+        ],
+        tags=["pandas", "groupby", "missing data"],
+    ),
+    E(
+        "pd-groupby",
+        "Group, aggregate and sort",
+        "python",
+        "intermediate",
+        "Given a DataFrame with `company`, `status` and `score`, return a list of dicts with one row per "
+        "company: company, count of applications and mean score rounded to 2 decimals, sorted by count "
+        "descending then company ascending.",
+        "import pandas as pd\n\ndef solve(df):\n    # return list of dicts\n    pass\n",
+        "import pandas as pd\n\ndef solve(df):\n    out = (df.groupby('company')\n             .agg(applications=('status', 'size'), avg_score=('score', 'mean'))\n             .reset_index()\n             .sort_values(['applications', 'company'], ascending=[False, True]))\n    return [{'company': r.company, 'applications': int(r.applications), 'avg_score': round(float(r.avg_score), 2)} for r in out.itertuples()]\n",
+        "Named aggregation gives readable output columns. reset_index turns the grouped index back into "
+        "a column, and sort_values with two keys gives a deterministic order.",
+        "Grouping is O(n); sorting is O(k log k) for k groups.",
+        "Mention that this mirrors SQL GROUP BY / HAVING, and that named aggregation avoids MultiIndex "
+        "confusion.",
+        cases=[
+            {
+                "args": [{"company": ["A", "A", "B", "C"], "status": ["applied", "rejected", "applied", "applied"], "score": [80, 60, 90, 70]}],
+                "expected": [{"company": "A", "applications": 2, "avg_score": 70.0}, {"company": "B", "applications": 1, "avg_score": 90.0}, {"company": "C", "applications": 1, "avg_score": 70.0}],
+                "dataframe": True,
+            }
+        ],
+        tags=["pandas", "groupby", "sorting"],
+    ),
+    E(
+        "np-normalize",
+        "Normalise rows with NumPy",
+        "python",
+        "beginner",
+        "Given a 2D NumPy array, return a new array where each row is L2-normalised (unit length). Rows "
+        "that are all zeros must stay zeros, not produce NaN.",
+        "import numpy as np\n\ndef solve(matrix):\n    pass\n",
+        "import numpy as np\n\ndef solve(matrix):\n    arr = np.asarray(matrix, dtype=float)\n    norms = np.linalg.norm(arr, axis=1, keepdims=True)\n    safe = np.where(norms == 0, 1.0, norms)\n    return arr / safe\n",
+        "Compute row norms with keepdims so broadcasting aligns along columns. Replace zero norms with 1 "
+        "before dividing to avoid division by zero; the zero row stays zero.",
+        "Time O(n·m), space O(n·m) for the result.",
+        "Explain broadcasting and the zero-norm edge case, then connect it to cosine similarity where "
+        "normalised vectors make dot product equal cosine.",
+        cases=[
+            {"args": [[[3.0, 4.0], [0.0, 0.0]]], "expected": [[0.6, 0.8], [0.0, 0.0]]},
+            {"args": [[[1.0, 0.0]]], "expected": [[1.0, 0.0]]},
+        ],
+        tags=["numpy", "broadcasting", "embeddings"],
+    ),
+    E(
+        "sk-metrics",
+        "Precision, recall and F1",
+        "python",
+        "intermediate",
+        "Given true labels and predicted labels as lists of 0/1, compute precision, recall and F1 for "
+        "the positive class without using scikit-learn. Return a dict with rounded-to-4-decimals values. "
+        "Treat 0/0 as 0.0.",
+        "def solve(y_true, y_pred):\n    pass\n",
+        "def solve(y_true, y_pred):\n    tp = sum(1 for t, p in zip(y_true, y_pred) if t == 1 and p == 1)\n    fp = sum(1 for t, p in zip(y_true, y_pred) if t == 0 and p == 1)\n    fn = sum(1 for t, p in zip(y_true, y_pred) if t == 1 and p == 0)\n    precision = tp / (tp + fp) if tp + fp else 0.0\n    recall = tp / (tp + fn) if tp + fn else 0.0\n    f1 = 2 * precision * recall / (precision + recall) if precision + recall else 0.0\n    return {'precision': round(precision, 4), 'recall': round(recall, 4), 'f1': round(f1, 4)}\n",
+        "Count true positives, false positives and false negatives from the confusion matrix. "
+        "Precision is TP/(TP+FP), recall is TP/(TP+FN), and F1 is their harmonic mean. Guard every "
+        "division.",
+        "Time O(n), space O(1).",
+        "Draw the confusion matrix first, then derive each formula. Mention why accuracy is misleading "
+        "with imbalance.",
+        cases=[
+            {"args": [[1, 1, 0, 0], [1, 0, 0, 1]], "expected": {"precision": 0.5, "recall": 0.5, "f1": 0.5}},
+            {"args": [[1, 1, 1, 1], [0, 0, 0, 0]], "expected": {"precision": 0.0, "recall": 0.0, "f1": 0.0}},
+            {"args": [[0, 0, 0, 0], [0, 0, 0, 0]], "expected": {"precision": 0.0, "recall": 0.0, "f1": 0.0}},
+        ],
+        tags=["ml", "metrics", "confusion matrix"],
+    ),
+    E(
+        "rag-chunk",
+        "Chunk text on word boundaries",
+        "python",
+        "intermediate",
+        "Split `text` into chunks of at most `size` words, with `overlap` words shared between "
+        "consecutive chunks. Join each chunk with single spaces. Return a list of non-empty strings. "
+        "Validate that size > 0 and 0 <= overlap < size.",
+        "def solve(text, size, overlap):\n    pass\n",
+        "def solve(text, size, overlap):\n    if size <= 0 or not (0 <= overlap < size):\n        raise ValueError('invalid size/overlap')\n    words = text.split()\n    if not words:\n        return []\n    chunks = []\n    start = 0\n    step = size - overlap\n    while start < len(words):\n        chunks.append(' '.join(words[start:start + size]))\n        start += step\n    return chunks\n",
+        "Split into words, then advance by `size - overlap` words per chunk. That overlap keeps "
+        "cross-boundary context while the step guarantees progress. `size - overlap` must be positive, "
+        "which the validation enforces.",
+        "Time O(n) over n words; space O(n) for the output.",
+        "Connect this to RAG: chunk size and overlap trade retrieval precision against context. Mention "
+        "that production chunking should use tokens and document structure, and that overlap is tuned "
+        "with retrieval evaluation.",
+        cases=[
+            {"args": ["one two three four five six", 3, 1], "expected": ["one two three", "three four five", "five six"]},
+            {"args": ["hello", 10, 0], "expected": ["hello"]},
+            {"args": ["", 3, 1], "expected": []},
+            {"args": ["a b c d", 2, 0], "expected": ["a b", "c d"]},
+        ],
+        tags=["rag", "chunking", "strings"],
+    ),
+    E(
+        "rag-cosine",
+        "Cosine similarity",
+        "python",
+        "beginner",
+        "Given two equal-length lists of floats, return their cosine similarity rounded to 6 decimals. "
+        "Return 0.0 if either vector has zero magnitude.",
+        "def solve(a, b):\n    pass\n",
+        "import math\n\ndef solve(a, b):\n    if len(a) != len(b):\n        raise ValueError('dimension mismatch')\n    dot = sum(x * y for x, y in zip(a, b))\n    na = math.sqrt(sum(x * x for x in a))\n    nb = math.sqrt(sum(y * y for y in b))\n    if na == 0 or nb == 0:\n        return 0.0\n    return round(dot / (na * nb), 6)\n",
+        "Cosine similarity is the dot product divided by the product of magnitudes. Guard zero vectors. "
+        "For normalised embeddings, the denominator is 1 and cosine equals the dot product.",
+        "Time O(d) for dimension d, space O(1).",
+        "Explain the geometric meaning and the normalisation shortcut, then mention that embedding "
+        "vectors must come from the same model.",
+        cases=[
+            {"args": [[1, 0], [1, 0]], "expected": 1.0},
+            {"args": [[1, 0], [0, 1]], "expected": 0.0},
+            {"args": [[0, 0], [1, 1]], "expected": 0.0},
+            {"args": [[3, 4], [6, 8]], "expected": 1.0},
+        ],
+        tags=["rag", "embeddings", "similarity"],
+    ),
+    E(
+        "be-validate-endpoint",
+        "Validate a FastAPI request model",
+        "python",
+        "intermediate",
+        "Write a Pydantic v2 model `AnswerRequest` with fields: question_id (int > 0), answer (str, "
+        "3–5000 characters). Then write a FastAPI router with POST /answers that returns "
+        "{'question_id': ..., 'length': len(answer), 'status': 'accepted'} for valid input. This is "
+        "reviewed statically, not executed.",
+        "from pydantic import BaseModel, Field\nfrom fastapi import APIRouter\n\nrouter = APIRouter()\n\n# define AnswerRequest and the endpoint\n",
+        "from pydantic import BaseModel, Field\nfrom fastapi import APIRouter\n\nrouter = APIRouter()\n\nclass AnswerRequest(BaseModel):\n    question_id: int = Field(gt=0)\n    answer: str = Field(min_length=3, max_length=5000)\n\n@router.post('/answers')\ndef submit_answer(payload: AnswerRequest):\n    return {'question_id': payload.question_id, 'length': len(payload.answer), 'status': 'accepted'}\n# Invalid payloads are rejected by FastAPI with HTTP 422 before the function runs.\n",
+        "Pydantic Field constraints validate at the boundary; FastAPI returns 422 automatically on "
+        "failure. The endpoint stays small because validation is declarative.",
+        "Validation is O(len(answer)); the endpoint is effectively O(1) beyond that.",
+        "Explain that validation is not authorization, and that a response model prevents leaking "
+        "internal fields.",
+        harness="static",
+        tags=["fastapi", "pydantic", "validation"],
+    ),
+]
+
+
+def required_constructs(exercise: Any) -> list[str]:
+    """Static checks used by the 'static' harness, keyed by exercise slug."""
+    slug = exercise.get("slug", "") if isinstance(exercise, dict) else getattr(exercise, "slug", "")
+    checks = {
+        "be-validate-endpoint": [
+            "class AnswerRequest",
+            "BaseModel",
+            "Field(",
+            "question_id",
+            "answer",
+            "@router.post",
+            "422",
+        ]
+    }
+    return checks.get(slug, [])

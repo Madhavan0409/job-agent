@@ -1,0 +1,99 @@
+{% extends "base.html" %}
+{% block title %}Company mode · Interview Coach{% endblock %}
+{% block head %}<link rel="stylesheet" href="/coach-static/coach.css">{% endblock %}
+{% block content %}
+{% set coach_page = 'company' %}
+{% include "partials/coach_nav.html" %}
+
+<section class="coach-hero">
+  <div>
+    <h1>Company mode</h1>
+    <p>Research is evidence-first. <strong>VERIFIED</strong> means the statement came from the company's own page.
+      <strong>REPORTED</strong> means you supplied an experience or link. <strong>PREDICTED</strong> means the
+      question was generated from the job description or technology stack. Nothing is presented as an official
+      question unless a source proves it.</p>
+  </div>
+</section>
+
+<div class="split">
+  <div class="stack">
+    <div class="card">
+      <h2>Research a company</h2>
+      <form method="post" action="/coach/company/research" class="form-grid">
+        <div>
+          <label for="company">Company name</label>
+          <input id="company" name="company" required placeholder="Company">
+        </div>
+        <div>
+          <label for="website">Official website</label>
+          <input id="website" name="website" placeholder="https://example.com">
+        </div>
+        <div>
+          <label for="careers_url">Careers page</label>
+          <input id="careers_url" name="careers_url" placeholder="https://example.com/careers">
+        </div>
+        <div>
+          <label for="jd_text">Job description text</label>
+          <textarea id="jd_text" name="jd_text" placeholder="Paste the job description to predict relevant questions."></textarea>
+        </div>
+        <div class="row">
+          <label class="inline-form" style="text-transform:none; letter-spacing:0; margin:0">
+            <input type="checkbox" name="fetch" value="1" checked style="width:auto">
+            Fetch public pages (official site and same-origin links only)
+          </label>
+        </div>
+        <div><button class="btn primary" type="submit">Research</button></div>
+      </form>
+      <p class="muted small" style="margin-top:10px">
+        The fetcher refuses non-public addresses, non-standard ports, logins and non-HTML content. If a page cannot
+        be retrieved, the status becomes “evidence unavailable” and no company facts are invented.
+      </p>
+    </div>
+
+    <div class="card">
+      <h2>Your companies</h2>
+      {% if companies %}
+      <table class="table">
+        <thead><tr><th>Company</th><th>Status</th><th>Evidence</th><th>Tech stack</th></tr></thead>
+        <tbody>
+          {% for item in companies %}
+          <tr>
+            <td><a href="/coach/company/{{ item.slug }}">{{ item.company }}</a>
+              {% if item.domain %}<div class="muted small">{{ item.domain }}</div>{% endif %}
+            </td>
+            <td><span class="pill">{{ item.status|replace('_', ' ') }}</span></td>
+            <td class="small">
+              {% set c = counts.get(item.id, {}) %}
+              <span class="pill verified">V {{ c.get('VERIFIED', 0) }}</span>
+              <span class="pill reported">R {{ c.get('REPORTED', 0) }}</span>
+              <span class="pill predicted">P {{ c.get('PREDICTED', 0) }}</span>
+            </td>
+            <td class="muted small">{{ item.tech_stack|join(', ') if item.tech_stack else '—' }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% else %}
+      <div class="empty">No companies researched yet.</div>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="stack">
+    <div class="card">
+      <h3>Evidence labels</h3>
+      <p class="small"><span class="pill verified">VERIFIED</span> taken from the company's own site.</p>
+      <p class="small"><span class="pill reported">REPORTED</span> from material you supplied; not company-endorsed.</p>
+      <p class="small"><span class="pill predicted">PREDICTED</span> inferred from the job description or stack.</p>
+    </div>
+    <div class="card">
+      <h3>Limits</h3>
+      <ul class="muted small" style="margin:0; padding-left:18px">
+        <li>No scraping of sites that require login or forbid automated access.</li>
+        <li>No claims about acceptance rates or “guaranteed” questions.</li>
+        <li>Reported questions keep their source URL for you to judge.</li>
+      </ul>
+    </div>
+  </div>
+</div>
+{% endblock %}

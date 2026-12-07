@@ -75,6 +75,10 @@ def init_db() -> None:
     There is one baseline migration today; later changes append entries to
     MIGRATIONS and are applied in order. Safe to call on every start.
     """
+    # Import the coach models so their tables are part of Base.metadata.
+    # The import is lazy: a job-agent-only deployment never needs it.
+    from app.coach import models as _coach_models  # noqa: F401
+
     Base.metadata.create_all(bind=engine)
     with engine.begin() as conn:
         conn.execute(

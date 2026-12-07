@@ -1,0 +1,222 @@
+{% extends "base.html" %}
+{% block title %}Interview Coach · Dashboard{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="/coach-static/coach.css">
+{% endblock %}
+{% block content %}
+{% set coach_page = 'dashboard' %}
+{% include "partials/coach_nav.html" %}
+
+<section class="coach-hero">
+  <div>
+    <h1>Interview preparation dashboard</h1>
+    <p>
+      {{ profile.target_role }} · goal {{ blocks|sum(attribute='minutes') }} min/day ·
+      streak {{ stats.streak_days }} day{{ '' if stats.streak_days == 1 else 's' }}.
+      Content is authored locally: {{ stats.topic_total }} topics, {{ stats.coding_total }} coding attempts recorded.
+    </p>
+  </div>
+  <div class="hero-actions">
+    <a class="btn primary" href="{{ next_task.href }}">Next: {{ next_task.label }}</a>
+    <a class="btn" href="/coach/progress">Progress report</a>
+  </div>
+</section>
+
+<div class="callout" style="margin-bottom:16px">
+  <strong>Suggested next step:</strong> {{ next_task.detail }}
+  <span class="muted">— this is chosen from your due revisions, weakest topic and coverage, not from a fixed script.</span>
+</div>
+
+<div class="grid stats">
+  <div class="card stat">
+    <div class="label">Today</div>
+    <div class="value">{{ stats.today_minutes|round|int }}<span class="muted small"> / {{ stats.today_goal|round|int }} min</span></div>
+    <div class="bar {{ 'good' if stats.today_minutes >= stats.today_goal else '' }}">
+      <span style="width: {{ [100, (100 * stats.today_minutes / stats.today_goal) if stats.today_goal else 0]|min }}%"></span>
+    </div>
+    <div class="hint">{{ stats.week_minutes|round|int }} min in the last 7 days</div>
+  </div>
+  <div class="card stat">
+    <div class="label">Curriculum coverage</div>
+    <div class="value">{{ stats.coverage_pct }}%</div>
+    <div class="hint">{{ stats.scored_topics }} of {{ stats.topic_total }} topics scored</div>
+  </div>
+  <div class="card stat {{ 'good' if stats.avg_knowledge >= 75 else ('warn' if stats.avg_knowledge >= 55 else 'bad') }}">
+    <div class="label">Average knowledge</div>
+    <div class="value">{{ stats.avg_knowledge }}%</div>
+    <div class="hint">Exponential moving average of scored attempts</div>
+  </div>
+  <div class="card stat">
+    <div class="label">Interviews</div>
+    <div class="value">{{ stats.interviews }}</div>
+    <div class="hint">average {{ stats.interview_avg }}% across completed mocks</div>
+  </div>
+  <div class="card stat">
+    <div class="label">Coding / SQL</div>
+    <div class="value">{{ stats.coding_passed }}<span class="muted small"> / {{ stats.coding_total }}</span></div>
+    <div class="hint">{{ stats.coding_rate }}% of submissions fully passed</div>
+  </div>
+  <div class="card stat {{ 'bad' if stats.revisions.due else '' }}">
+    <div class="label">Revision due</div>
+    <div class="value">{{ stats.revisions.due }}</div>
+    <div class="hint">{{ stats.revisions.scheduled }} scheduled · {{ stats.revisions.lapses }} lapses</div>
+  </div>
+</div>
+
+<div class="split">
+  <div class="stack">
+    <div class="card">
+      <h2>Your daily plan</h2>
+      <p class="subtle">Suggested allocation for a 3–4 hour day. Adjust it on the <a href="/coach/plan">job plans</a> page.</p>
+      <table class="table">
+        <thead><tr><th>Block</th><th>Minutes</th><th>What to do</th></tr></thead>
+        <tbody>
+          {% for block in blocks %}
+          <tr>
+            <td><strong>{{ block.label }}</strong></td>
+            <td>{{ block.minutes }}</td>
+            <td class="muted">{{ block.detail }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    <div class="card">
+      <h2>Track progress</h2>
+      <table class="table">
+        <thead><tr><th>Track</th><th>Topics</th><th>Scored</th><th>Average</th><th style="width:32%">Coverage</th></tr></thead>
+        <tbody>
+          {% for row in tracks %}
+          <tr>
+            <td>{{ row.track|track_label }}</td>
+            <td>{{ row.total }}</td>
+            <td>{{ row.scored }}</td>
+            <td><span class="score {{ row.avg_score|score_class }}">{{ row.avg_score }}%</span></td>
+            <td>
+              <div class="bar {{ row.avg_score|score_class }}">
+                <span style="width: {{ row.coverage_pct }}%"></span>
+              </div>
+              <span class="muted small">{{ row.coverage_pct }}% attempted</span>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    <div class="card">
+      <h2>Last 14 days</h2>
+      <div class="heat">
+        {% for day in history %}
+        <div class="day {{ 'zero' if day.pct == 0 }}" title="{{ day.date }} · {{ day.minutes }} min of {{ day.goal }}">
+          <span style="height: {{ [4, day.pct]|max }}%"></span>
+        </div>
+        {% endfor %}
+      </div>
+      <div class="heat-labels">
+        {% for day in history %}<span>{{ day.date.strftime('%d') }}</span>{% endfor %}
+      </div>
+      <p class="subtle" style="margin-top:8px">Bar height is the percentage of that day's goal, minimum 4% when some work was done.</p>
+    </div>
+  </div>
+
+  <div class="stack">
+    <div class="card">
+      <h2>Due revision</h2>
+      {% if due %}
+      <div class="topic-list">
+        {% for row in due %}
+        <div class="topic-row">
+          <div>
+            <div class="title">{{ row.label }}</div>
+            <div class="muted small">{{ row.kind }} · {{ row.overdue_days }} day(s) overdue</div>
+          </div>
+          <div class="meta"><span class="pill warn">due</span></div>
+        </div>
+        {% endfor %}
+      </div>
+      <a class="btn small" href="/coach/revision" style="margin-top:10px">Open revision queue</a>
+      {% else %}
+      <div class="empty">Nothing due. Study a topic or answer a question to build the queue.</div>
+      {% endif %}
+    </div>
+
+    <div class="card">
+      <h2>Weak topics</h2>
+      {% if weak %}
+      <div class="topic-list">
+        {% for row in weak %}
+        <a class="topic-row" href="/coach/learn/{{ row.topic.slug }}">
+          <div>
+            <div class="title">{{ row.topic.title }}</div>
+            <div class="muted small">{{ row.reason }}</div>
+          </div>
+          <div class="meta"><span class="score {{ row.score|score_class }}">{{ row.score|round|int }}%</span></div>
+        </a>
+        {% endfor %}
+      </div>
+      {% else %}
+      <div class="empty">No weak topics are open. Scores below 55% create one automatically.</div>
+      {% endif %}
+    </div>
+
+    <div class="card">
+      <h2>Interviews and applications</h2>
+      {% if prep.interviews %}
+      <div class="topic-list" style="margin-bottom:10px">
+        {% for item in prep.interviews %}
+        <a class="topic-row" href="/coach/plan?plan_id={{ item.application.id }}">
+          <div>
+            <div class="title">{{ item.job.company }} · {{ item.job.title }}</div>
+            <div class="muted small">
+              {{ item.application.interview_at|short_dt }}
+              {% if item.days_left is not none %} · {{ item.days_left }} day(s){% endif %}
+            </div>
+          </div>
+          <div class="meta"><span class="pill accent">scheduled</span></div>
+        </a>
+        {% endfor %}
+      </div>
+      {% endif %}
+      {% if sessions %}
+      <table class="table">
+        <thead><tr><th>Mock</th><th>Score</th><th>When</th></tr></thead>
+        <tbody>
+          {% for item in sessions %}
+          <tr>
+            <td><a href="/coach/interview/{{ item.id }}">{{ item.format|replace('_', ' ')|title }}</a></td>
+            <td><span class="score {{ item.score|score_class }}">{{ item.score|round|int }}%</span></td>
+            <td class="muted small">{{ item.started_at|short_dt }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% elif not prep.interviews %}
+      <div class="empty">No mock interviews yet. Start with a six-question technical screen.</div>
+      {% endif %}
+    </div>
+
+    <div class="card">
+      <h2>Job preparation</h2>
+      {% if prep.plans %}
+      <div class="topic-list">
+        {% for plan in prep.plans[:5] %}
+        <a class="topic-row" href="/coach/plan?plan_id={{ plan.id }}">
+          <div>
+            <div class="title">{{ plan.company }}</div>
+            <div class="muted small">{{ plan.title[:70] }} · {{ plan.missing_skills|length }} skill gap(s)</div>
+          </div>
+          <div class="meta">
+            <span class="pill {{ 'accent' if plan.status == 'interview_scheduled' else '' }}">{{ plan.status|replace('_', ' ') }}</span>
+          </div>
+        </a>
+        {% endfor %}
+      </div>
+      {% else %}
+      <div class="empty">No plans yet. <a href="/coach/plan">Sync jobs</a> from the job agent to create them.</div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

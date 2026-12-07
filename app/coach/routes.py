@@ -1,0 +1,1162 @@
+"""FastAPI routes for the AI Interview Coach UI and JSON API."""
+
+from __future__ import annotations
+
+import time
+from datetime import date, timedelta
+from pathlib import Path
+from typing import Any
+
+from fastapi import APIRouter, Depends, Form, HTTPException, Request
+from fastapi.responses import JSONResponse, RedirectResponse
+from fastapi.templating import Jinja2Templates
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+from app.coach import company as company_tools
+from app.coach import interviewer, progress
+from app.coach.coding import run_submission
+from app.coach.content import EXERCISES, QUESTIONS, TOPICS
+from app.coach.evaluation import DIMENSION_LABELS, evaluate_answer
+from app.coach.integration import (
+    build_plan,
+    gap_analysis,
+    plan_detail,
+    prep_dashboard,
+    refresh_plan_progress,
+    sync_plans,
+)
+from app.coach.models import (
+    CodingExercise,
+    CodingSubmission,
+    CompanyQuestion,
+    CompanyResearch,
+    CurriculumTopic,
+    INTERVIEW_FORMATS,
+    InterviewAnswer,
+    InterviewSession,
+    JobPreparationPlan,
+    KnowledgeScore,
+    LearningProfile,
+    LearningSession,
+    QuestionBankItem,
+    RevisionItem,
+    TRACKS,
+    utcnow,
+)
+from app.coach.schedule import normalise_schedule
+from app.coach.seed import get_or_create_profile, seed_all
+from app.config import get_settings
+from app.db.base import get_session
+from app.db.models import DiscoveredJob, JobApplication
+from app.domain.llm import OllamaClient
+
+router = APIRouter(prefix="/coach")
+COACH_TEMPLATES = Path(__file__).parent / "templates"
+API_TEMPLATES = Path(__file__).parent.parent / "api" / "templates"
+templates = Jinja2Templates(directory=[str(COACH_TEMPLATES), str(API_TEMPLATES)])
+templates.env.globals["TRACKS"] = TRACKS
+templates.env.globals["INTERVIEW_FORMATS"] = INTERVIEW_FORMATS
+templates.env.globals["today"] = date.today
+
+_llm_cache: dict[str, Any] = {"at": 0.0, "value": "unknown"}
+
+
+# --------------------------------------------------------------------------
+# Helpers
+# --------------------------------------------------------------------------
+def _score_class(score: Any) -> str:
+    try:
+        value = float(score)
+    except (TypeError, ValueError):
+        return "muted"
+    if value >= 80:
+        return "good"
+    if value >= 60:
+        return "warn"
+    return "bad"
+
+
+def _short_dt(value: Any) -> str:
+    if value in (None, ""):
+        return "—"
+    if hasattr(value, "strftime"):
+        return value.strftime("%d %b %H:%M")
+    return str(value)[:16]
+
+
+templates.env.filters["score_class"] = _score_class
+templates.env.filters["short_dt"] = _short_dt
+templates.env.filters["track_label"] = lambda key: TRACKS.get(str(key), str(key).replace("_", " ").title())
+templates.env.filters["pct"] = lambda value: f"{float(value or 0):.0f}%"
+
+
+def _model_status() -> str:
+    if time.time() - float(_llm_cache["at"]) > 300:
+        settings = get_settings()
+        status = OllamaClient(settings).status()
+        _llm_cache["value"] = (
+            f"{settings.ollama_model} ready" if status.available else f"{settings.ollama_model}: {status.reason}"
+        )
+        _llm_cache["at"] = time.time()
+    return str(_llm_cache["value"])
+
+
+def _ctx(session: Session, request: Request, **extra: Any) -> dict[str, Any]:
+    settings = get_settings()
+    ctx: dict[str, Any] = {
+        "request": request,
+        "settings": settings,
+        "target": settings.daily_target,
+        "live_enabled": settings.live_submit_effective(),
+        "db_kind": "SQLite" if settings.db_url.startswith("sqlite") else "PostgreSQL",
+        "model_status": _model_status(),
+        "running": False,
+        "last_run": None,
+        "msg": request.query_params.get("msg"),
+        "msg_type": request.query_params.get("msg_type", "info"),
+        "active": "coach",
+    }
+    ctx.update(extra)
+    return ctx
+
+
+def render(request: Request, name: str, context: dict[str, Any]):
+    return templates.TemplateResponse(request, name, context)
+
+
+def _redirect(url: str, msg: str = "", error: bool = False) -> RedirectResponse:
+    separator = "&" if "?" in url else "?"
+    if msg:
+        from urllib.parse import quote
+
+        url = f"{url}{separator}msg={quote(msg)}" + ("&msg_type=error" if error else "")
+    return RedirectResponse(url, status_code=303)
+
+
+def _profile(session: Session) -> LearningProfile:
+    profile = get_or_create_profile(session)
+    _ensure_content(session)
+    return profile
+
+
+def _ensure_content(session: Session) -> None:
+    """First run in a fresh database: make the curriculum available."""
+    if not session.scalar(select(func.count(CurriculumTopic.id))):
+        seed_all(session)
+    session.commit()
+
+
+def _topic_by_slug(session: Session, slug: str) -> CurriculumTopic:
+    topic = session.scalar(select(CurriculumTopic).where(CurriculumTopic.slug == slug))
+    if topic is None:
+        raise HTTPException(404, "Topic not found")
+    return topic
+
+
+def _knowledge_map(session: Session, profile_id: int) -> dict[int, KnowledgeScore]:
+    rows = session.scalars(
+        select(KnowledgeScore).where(KnowledgeScore.profile_id == profile_id)
+    ).all()
+    return {row.topic_id: row for row in rows}
+
+
+def _next_task(session: Session, profile: LearningProfile, stats: dict[str, Any]) -> dict[str, Any]:
+    due = progress.due_revisions(session, profile.id, limit=1)
+    if due:
+        return {
+            "label": "Clear your due revision",
+            "detail": due[0]["label"],
+            "href": "/coach/revision",
+        }
+    weak = progress.weak_topic_rows(session, profile.id, limit=1)
+    if weak:
+        return {
+            "label": "Fix your weakest topic",
+            "detail": weak[0]["topic"].title,
+            "href": f"/coach/learn/{weak[0]['topic'].slug}",
+        }
+    if stats["scored_topics"] < 1:
+        return {
+            "label": "Start with one topic",
+            "detail": "Python data types and the object model",
+            "href": "/coach/learn/python-data-types",
+        }
+    return {
+        "label": "Run a short mock interview",
+        "detail": "Technical screening, six questions",
+        "href": "/coach/interview",
+    }
+
+
+# --------------------------------------------------------------------------
+# Dashboard
+# --------------------------------------------------------------------------
+@router.get("")
+@router.get("/")
+def dashboard(request: Request, session: Session = Depends(get_session)):
+    profile = _profile(session)
+    stats = progress.dashboard_stats(session, profile)
+    tracks = progress.track_progress(session, profile.id)
+    due = progress.due_revisions(session, profile.id, limit=6)
+    weak = progress.weak_topic_rows(session, profile.id, limit=5)
+    prep = prep_dashboard(session, profile)
+    sessions = interviewer.score_history(session, profile.id, limit=5)
+    schedule = profile.schedule or {}
+    blocks = schedule.get("blocks") or []
+    ctx = _ctx(
+        session,
+        request,
+        profile=profile,
+        stats=stats,
+        tracks=tracks,
+        due=due,
+        weak=weak,
+        prep=prep,
+        sessions=sessions,
+        blocks=blocks,
+        next_task=_next_task(session, profile, stats),
+        history=progress.history_by_day(session, profile.id, days=14),
+    )
+    return render(request, "dashboard.html", ctx)
+
+
+# --------------------------------------------------------------------------
+# Learn mode
+# --------------------------------------------------------------------------
+@router.get("/learn")
+def learn(
+    request: Request,
+    track: str = "",
+    level: str = "",
+    q: str = "",
+    session: Session = Depends(get_session),
+):
+    profile = _profile(session)
+    stmt = select(CurriculumTopic).order_by(CurriculumTopic.order_index)
+    if track in TRACKS:
+        stmt = stmt.where(CurriculumTopic.track == track)
+    if level in {"beginner", "intermediate", "advanced"}:
+        stmt = stmt.where(CurriculumTopic.level == level)
+    if q.strip():
+        like = f"%{q.strip()}%"
+        stmt = stmt.where(CurriculumTopic.title.ilike(like) | CurriculumTopic.summary.ilike(like))
+    topics = session.scalars(stmt).all()
+    scores = _knowledge_map(session, profile.id)
+    counts = session.execute(
+        select(CurriculumTopic.track, func.count(CurriculumTopic.id)).group_by(CurriculumTopic.track)
+    ).all()
+    ctx = _ctx(
+        session,
+        request,
+        profile=profile,
+        topics=topics,
+        scores=scores,
+        track=track,
+        level=level,
+        q=q,
+        counts=dict(counts),
+    )
+    return render(request, "learn.html", ctx)
+
+
+@router.get("/learn/{slug}")
+def topic_detail(
+    slug: str,
+    request: Request,
+    q: int | None = None,
+    reveal: int = 0,
+    session: Session = Depends(get_session),
+):
+    profile = _profile(session)
+    topic = _topic_by_slug(session, slug)
+    questions = session.scalars(
+        select(QuestionBankItem)
+        .where(QuestionBankItem.topic_id == topic.id)
+        .order_by(QuestionBankItem.difficulty, QuestionBankItem.id)
+    ).all()
+    selected = None
+    if questions:
+        selected = next((item for item in questions if item.id == q), questions[0])
+    score = session.scalar(
+        select(KnowledgeScore).where(
+            KnowledgeScore.profile_id == profile.id, KnowledgeScore.topic_id == topic.id
+        )
+    )
+    exercises = session.scalars(
+        select(CodingExercise).where(CodingExercise.track == topic.track).limit(3)
+    ).all()
+
+    recent = session.scalars(
+        select(LearningSession)
+        .where(
+            LearningSession.profile_id == profile.id,
+            LearningSession.topic_id == topic.id,
+            LearningSession.mode == "learn",
+        )
+        .order_by(LearningSession.started_at.desc())
+        .limit(3)
+    ).all()
+    attempts = [
+        row.meta for row in recent if (row.meta or {}).get("question_id") == (selected.id if selected else None)
+    ]
+
+    ctx = _ctx(
+        session,
+        request,
+        profile=profile,
+        topic=topic,
+        questions=questions,
+        selected=selected,
+        score=score,
+        exercises=exercises,
+        attempts=attempts,
+        reveal=bool(reveal),
+        evaluation=None,
+        submitted_answer="",
+        prev_topic=session.scalar(
+            select(CurriculumTopic)
+            .where(CurriculumTopic.order_index < topic.order_index)
+            .order_by(CurriculumTopic.order_index.desc())
+        ),
+        next_topic=session.scalar(
+            select(CurriculumTopic)
+            .where(CurriculumTopic.order_index > topic.order_index)
+            .order_by(CurriculumTopic.order_index.asc())
+        ),
+    )
+    return render(request, "topic.html", ctx)
+
+
+@router.post("/learn/{slug}/answer")
+def topic_answer(
+    slug: str,
+    request: Request,
+    question_id: int = Form(...),
+    answer: str = Form(""),
+    session: Session = Depends(get_session),
+):
+    profile = _profile(session)
+    topic = _topic_by_slug(session, slug)
+    question = session.get(QuestionBankItem, question_id)
+    if question is None or question.topic_id != topic.id:
+        raise HTTPException(404, "Question not found for this topic")
+
+    llm = OllamaClient(get_settings())
+    evaluation = evaluate_answer(question, answer, llm=llm if llm.available else None)
+    mistake = (evaluation.missing_points or evaluation.incorrect_points or [""])[0]
+
+    progress.update_topic_result(
+        session, profile.id, topic.id, evaluation.score, mistake=str(mistake)[:300], source="learn"
+    )
+    progress.schedule_revision(
+        session,
+        profile.id,
+        "question",
+        question.id,
+        due_at=utcnow(),
+        note=f"Learn-mode score {evaluation.score:.0f}",
+    )
+    progress.schedule_revision(
+        session,
+        profile.id,
+        "topic",
+        topic.id,
+        due_at=utcnow(),
+        note=f"Studied {topic.title}",
+    )
+    progress.record_activity(
+        session,
+        profile,
+        minutes=4.0,
+        questions_answered=1,
+        score=evaluation.score,
+        meta={"mode": "learn", "topic": topic.slug},
+    )
+    session.add(
+        LearningSession(
+            profile_id=profile.id,
+            mode="learn",
+            topic_id=topic.id,
+            started_at=utcnow(),
+            ended_at=utcnow(),
+            duration_minutes=4.0,
+            questions_asked=1,
+            questions_answered=1,
+            score=evaluation.score,
+            meta={
+                "question_id": question.id,
+                "answer": answer[:4000],
+                "evaluation": evaluation.as_dict(),
+            },
+        )
+    )
+    session.commit()
+
+    questions = session.scalars(
+        select(QuestionBankItem)
+        .where(QuestionBankItem.topic_id == topic.id)
+        .order_by(QuestionBankItem.difficulty, QuestionBankItem.id)
+    ).all()
+    score = session.scalar(
+        select(KnowledgeScore).where(
+            KnowledgeScore.profile_id == profile.id, KnowledgeScore.topic_id == topic.id
+        )
+    )
+    ctx = _ctx(
+        session,
+        request,
+        profile=profile,
+        topic=topic,
+        questions=questions,
+        selected=question,
+        score=score,
+        exercises=[],
+        attempts=[],
+        reveal=True,
+        evaluation=evaluation,
+        submitted_answer=answer,
+        prev_topic=None,
+        next_topic=None,
+        scroll="answer",
+    )
+    return render(request, "topic.html", ctx)
+
+
+@router.post("/learn/{slug}/complete")
+def topic_complete(slug: str, session: Session = Depends(get_session)):
+    profile = _profile(session)
+    topic = _topic_by_slug(session, slug)
+    minutes = float(topic.est_minutes or 25)
+    progress.record_activity(session, profile, minutes=minutes, topics_learned=1, meta={"mode": "learn"})
+    progress.schedule_revision(
+        session,
+        profile.id,
+        "topic",
+        topic.id,
+        due_at=utcnow() + timedelta(days=1),
+        note="Marked studied",
+    )
+    progress.update_topic_result(session, profile.id, topic.id, 60.0, source="learn-complete")
+    session.commit()
+    return _redirect(f"/coach/learn/{slug}", "Marked as studied. Revision scheduled for tomorrow.")
+
+
+# --------------------------------------------------------------------------
+# Revision, weakness and mistakes
+# --------------------------------------------------------------------------
+@router.get("/revision")
+def revision(request: Request, session: Session = Depends(get_session)):
+    profile = _profile(session)
+    due = progress.due_revisions(session, profile.id, limit=30)
+    upcoming = session.scalars(
+        select(RevisionItem)
+        .where(
+            RevisionItem.profile_id == profile.id,
+            RevisionItem.status == "scheduled",
+        )
+        .order_by(RevisionItem.due_at)
+        .limit(20)
+    ).all()
+    weak = progress.weak_topic_rows(session, profile.id, limit=12)
+    mistakes = progress.recent_mistakes(session, profile.id, limit=10)
+    counts = progress.revision_counts(session, profile.id)
+    ctx = _ctx(
+        session,
+        request,
+        profile=profile,
+        due=due,
+        upcoming=upcoming,
+        weak=weak,
+        mistakes=mistakes,
+        counts=counts,
+    )
+    return render(request, "revision.html", ctx)
+
+
+@router.post("/revision/{item_id}/grade")
+def revision_grade(
+    item_id: int,
+    quality: int = Form(...),
+    session: Session = Depends(get_session),
+):
+    profile = _profile(session)
+    item = session.get(RevisionItem, item_id)
+    if item is None or item.profile_id != profile.id:
+        raise HTTPException(404, "Revision item not found")
+    progress.grade_revision(session, item, quality)
+    progress.record_activity(session, profile, minutes=3.0, revisions_done=1)
+    session.commit()
+    return _redirect("/coach/revision", "Revision rescheduled.")
+
+
+@router.get("/weakness")
+def weakness(request: Request, session: Session = Depends(get_session)):
+    profile = _profile(session)
+    weak = progress.weak_topic_rows(session, profile.id, limit=20)
+    topics = [row["topic"] for row in weak]
+    questions = []
+    if topics:
+        questions = session.scalars(
+            select(QuestionBankItem)
+            .where(QuestionBankItem.topic_id.in_([t.id for t in topics]))
+            .order_by(QuestionBankItem.difficulty)
+            .limit(20)
+        ).all()
+    ctx = _ctx(session, request, profile=profile, weak=weak, questions=questions)
+    return render(request, "weakness.html", ctx)
+
+
+@router.get("/mistakes")
+def mistakes(request: Request, session: Session = Depends(get_session)):
+    profile = _profile(session)
+    ctx = _ctx(
+        session,
+        request,
+        profile=profile,
+        mistakes=progress.recent_mistakes(session, profile.id, limit=30),
+        weak=progress.weak_topic_rows(session, profile.id, limit=10),
+    )
+    return render(request, "mistakes.html", ctx)
+
+
+# --------------------------------------------------------------------------
+# Practice mode
+# --------------------------------------------------------------------------
+@router.get("/practice")
+def practice(request: Request, track: str = "", session: Session = Depends(get_session)):
+    profile = _profile(session)
+    stmt = select(CodingExercise).order_by(CodingExercise.track, CodingExercise.difficulty)
+    if track:
+        stmt = stmt.where(CodingExercise.track == track)
+    exercises = session.scalars(stmt).all()
+    submissions = session.scalars(
+        select(CodingSubmission)
+        .where(CodingSubmission.profile_id == profile.id)
+        .order_by(CodingSubmission.created_at.desc())
+        .limit(40)
+    ).all()
+    latest: dict[int, CodingSubmission] = {}
+    for sub in submissions:
+        latest.setdefault(sub.exercise_id, sub)
+    ctx = _ctx(
+        session,
+        request,
+        profile=profile,
+        exercises=exercises,
+        latest=latest,
+        track=track,
+        submissions=submissions[:10],
+    )
+    return render(request, "practice.html", ctx)
+
+
+@router.get("/practice/{slug}")
+def exercise_detail(
+    slug: str,
+    request: Request,
+    session: Session = Depends(get_session),
+):
+    profile = _profile(session)
+    exercise = session.scalar(select(CodingExercise).where(CodingExercise.slug == slug))
+    if exercise is None:
+        raise HTTPException(404, "Exercise not found")
+    last = session.scalar(
+        select(CodingSubmission)
+        .where(
+            CodingSubmission.exercise_id == exercise.id,
+            CodingSubmission.profile_id == profile.id,
+        )
+        .order_by(CodingSubmission.created_at.desc())
+    )
+    ctx = _ctx(
+        session,
+        request,
+        profile=profile,
+        exercise=exercise,
+        code=last.code if last else exercise.starter_code,
+        result=None,
+        last=last,
+        revealed=request.query_params.get("reveal") == "1",
+    )
+    return render(request, "exercise.html", ctx)
+
+
+@router.post("/practice/{slug}/run")
+def exercise_run(
+    slug: str,
+    request: Request,
+    code: str = Form(""),
+    session: Session = Depends(get_session),
+):
+    profile = _profile(session)
+    exercise = session.scalar(select(CodingExercise).where(CodingExercise.slug == slug))
+    if exercise is None:
+        raise HTTPException(404, "Exercise not found")
+    result = run_submission(exercise, code)
+    submission = CodingSubmission(
+        exercise_id=exercise.id,
+        profile_id=profile.id,
+        code=code[:20_000],
+        passed=result.passed,
+        tests_passed=result.tests_passed,
+        tests_total=result.tests_total,
+        output=result.output[:4000],
+        error=result.error[:2000],
+        duration_ms=result.duration_ms,
+        score=result.score,
+        feedback=result.feedback,
+    )
+    session.add(submission)
+    progress.record_activity(
+        session,
+        profile,
+        minutes=8.0,
+        coding_passed=1 if result.passed else 0,
+        meta={"exercise": exercise.slug},
+    )
+    if exercise.track in TRACKS:
+        topic = session.scalar(
+            select(CurriculumTopic)
+            .where(CurriculumTopic.track == exercise.track, CurriculumTopic.is_core.is_(True))
+            .order_by(CurriculumTopic.order_index)
+        )
+        if topic:
+            progress.update_topic_result(
+                session,
+                profile.id,
+                topic.id,
+                result.score,
+                mistake="" if result.passed else "Coding exercise failed; review edge cases.",
+                source="practice",
+            )
+    session.commit()
+    ctx = _ctx(
+        session,
+        request,
+        profile=profile,
+        exercise=exercise,
+        code=code,
+        result=result.as_dict(),
+        last=submission,
+        revealed=request.query_params.get("reveal") == "1",
+    )
+    return render(request, "exercise.html", ctx)
+
+
+# --------------------------------------------------------------------------
+# Interview mode
+# --------------------------------------------------------------------------
+@router.get("/interview")
+def interview_home(request: Request, session: Session = Depends(get_session)):
+    profile = _profile(session)
+    history = session.scalars(
+        select(InterviewSession)
+        .where(
+            InterviewSession.profile_id == profile.id,
+            InterviewSession.mode != "learn",
+        )
+        .order_by(InterviewSession.started_at.desc())
+        .limit(12)
+    ).all()
+    active = [row for row in history if row.status == "active"]
+    scheduled = session.scalars(
+        select(JobApplication)
+        .where(
+            JobApplication.status == "interview_scheduled",
+            JobApplication.interview_at.is_not(None),
+        )
+        .order_by(JobApplication.interview_at)
+        .limit(6)
+    ).all()
+    jobs: list[dict[str, Any]] = []
+    for application in scheduled:
+        job = session.get(DiscoveredJob, application.job_id)
+        if job:
+            jobs.append({"application": application, "job": job})
+    companies = company_tools.list_companies(session)
+    ctx = _ctx(
+        session,
+        request,
+        profile=profile,
+        history=history,
+        active=active,
+        jobs=jobs,
+        companies=companies,
+        dims=interviewer.dimension_history(session, profile.id),
+        formats=INTERVIEW_FORMATS,
+    )
+    return render(request, "interview.html", ctx)
+
+
+@router.post("/interview/start")
+def interview_start(
+    request: Request,
+    format: str = Form("technical_screen"),
+    mode: str = Form("practice"),
+    company: str = Form(""),
+    job_id: str = Form(""),
+    count: str = Form(""),
+    session: Session = Depends(get_session),
+):
+    profile = _profile(session)
+    try:
+        parsed_job = int(job_id) if job_id.strip() else None
+    except ValueError:
+        parsed_job = None
+    try:
+        parsed_count = int(count) if count.strip() else None
+    except ValueError:
+        parsed_count = None
+    try:
+        row = interviewer.create_interview(
+            session,
+            profile,
+            format,
+            mode="timed" if format == "mock_test" else mode,
+            company=company.strip(),
+            job_id=parsed_job,
+            count=parsed_count,
+        )
+    except interviewer.InterviewError as exc:
+        return _redirect("/coach/interview", str(exc), error=True)
+    session.commit()
+    return _redirect(f"/coach/interview/{row.id}")
+
+
+@router.get("/interview/{session_id}")
+def interview_session_view(
+    session_id: int,
+    request: Request,
+    session: Session = Depends(get_session),
+):
+    profile = _profile(session)
+    interview = session.get(InterviewSession, session_id)
+    if interview is None or interview.profile_id != profile.id:
+        raise HTTPException(404, "Interview not found")
+
+    if interview.status == "active" and interviewer.current_ref(interview) is None:
+        interviewer.finalise(session, interview)
+        session.commit()
+
+    question = interviewer.current_question(session, interview) if interview.status == "active" else None
+    answers = session.scalars(
+        select(InterviewAnswer)
+        .where(InterviewAnswer.session_id == interview.id)
+        .order_by(InterviewAnswer.position)
+    ).all()
+    last = answers[-1] if answers else None
+    detail = interviewer.answer_payload(session, last) if last else None
+    ctx = _ctx(
+        session,
+        request,
+        profile=profile,
+        interview=interview,
+        question=question,
+        answers=answers,
+        last=last,
+        detail=detail,
+        pct=interviewer.session_progress(interview),
+        remaining=interviewer.remaining_seconds(interview),
+    )
+    return render(request, "session.html", ctx)
+
+
+@router.post("/interview/{session_id}/answer")
+def interview_answer(
+    session_id: int,
+    answer: str = Form(""),
+    session: Session = Depends(get_session),
+):
+    profile = _profile(session)
+    interview = session.get(InterviewSession, session_id)
+    if interview is None or interview.profile_id != profile.id:
+        raise HTTPException(404, "Interview not found")
+    llm = OllamaClient(get_settings())
+    try:
+        interviewer.submit_answer(session, interview, answer, llm=llm if llm.available else None)
+    except interviewer.InterviewError as exc:
+        session.commit()
+        return _redirect(f"/coach/interview/{session_id}", str(exc), error=True)
+    session.commit()
+    return _redirect(f"/coach/interview/{session_id}#last-answer")
+
+
+@router.post("/interview/{session_id}/finish")
+def interview_finish(session_id: int, session: Session = Depends(get_session)):
+    profile = _profile(session)
+    interview = session.get(InterviewSession, session_id)
+    if interview is None or interview.profile_id != profile.id:
+        raise HTTPException(404, "Interview not found")
+    interviewer.finalise(session, interview)
+    session.commit()
+    return _redirect(f"/coach/interview/{session_id}")
+
+
+# --------------------------------------------------------------------------
+# Company mode
+# --------------------------------------------------------------------------
+@router.get("/company")
+def company_home(request: Request, session: Session = Depends(get_session)):
+    profile = _profile(session)
+    companies = company_tools.list_companies(session)
+    counts = {
+        row.id: company_tools.evidence_counts(
+            session.scalars(select(CompanyQuestion).where(CompanyQuestion.company_research_id == row.id)).all()
+        )
+        for row in companies
+    }
+    ctx = _ctx(session, request, profile=profile, companies=companies, counts=counts)
+    return render(request, "company.html", ctx)
+
+
+@router.post("/company/research")
+def company_research_route(
+    request: Request,
+    company: str = Form(...),
+    website: str = Form(""),
+    careers_url: str = Form(""),
+    jd_text: str = Form(""),
+    fetch: str = Form(""),
+    session: Session = Depends(get_session),
+):
+    _profile(session)
+    try:
+        research = company_tools.research_company(
+            session,
+            company,
+            website=website.strip(),
+            careers_url=careers_url.strip(),
+            jd_text=jd_text.strip(),
+            fetch=bool(fetch),
+        )
+    except ValueError as exc:
+        return _redirect("/coach/company", str(exc), error=True)
+    session.commit()
+    return _redirect(
+        f"/coach/company/{research.slug}",
+        f"Research status: {research.status}. Evidence labels are shown on every question.",
+    )
+
+
+@router.get("/company/{slug}")
+def company_detail(slug: str, request: Request, session: Session = Depends(get_session)):
+    profile = _profile(session)
+    research = session.scalar(select(CompanyResearch).where(CompanyResearch.slug == slug))
+    if research is None:
+        raise HTTPException(404, "Company not found")
+    questions = company_tools.company_questions(session, research.id)
+    ctx = _ctx(
+        session,
+        request,
+        profile=profile,
+        research=research,
+        questions=questions,
+        counts=company_tools.evidence_counts(questions),
+    )
+    return render(request, "company_detail.html", ctx)
+
+
+@router.post("/company/{slug}/reported")
+def company_reported(
+    slug: str,
+    request: Request,
+    source_url: str = Form(""),
+    text: str = Form(""),
+    session: Session = Depends(get_session),
+):
+    _profile(session)
+    research = session.scalar(select(CompanyResearch).where(CompanyResearch.slug == slug))
+    if research is None:
+        raise HTTPException(404, "Company not found")
+    try:
+        result = company_tools.add_reported_experience(
+            session, research.company, source_url.strip(), text.strip()
+        )
+    except ValueError as exc:
+        return _redirect(f"/coach/company/{slug}", str(exc), error=True)
+    session.commit()
+    return _redirect(
+        f"/coach/company/{slug}",
+        f"Saved {result['created']} REPORTED question(s). They are not company-verified.",
+    )
+
+
+# --------------------------------------------------------------------------
+# Plans, schedule, progress, projects, quick revision
+# --------------------------------------------------------------------------
+@router.get("/plan")
+def plan_home(
+    request: Request,
+    plan_id: int | None = None,
+    session: Session = Depends(get_session),
+):
+    profile = _profile(session)
+    refresh_plan_progress(session, profile)
+    session.commit()
+    prep = prep_dashboard(session, profile)
+    selected = None
+    if plan_id:
+        selected = session.get(JobPreparationPlan, plan_id)
+    elif prep["plans"]:
+        selected = prep["plans"][0]
+    detail = plan_detail(session, selected) if selected else None
+    jobs = session.scalars(
+        select(DiscoveredJob).where(DiscoveredJob.is_active.is_(True)).order_by(DiscoveredJob.last_seen_at.desc()).limit(30)
+    ).all()
+    ctx = _ctx(
+        session,
+        request,
+        profile=profile,
+        prep=prep,
+        selected=selected,
+        detail=detail,
+        jobs=jobs,
+        blocks=(profile.schedule or {}).get("blocks", []),
+        total_minutes=(profile.schedule or {}).get("total_minutes", 0),
+    )
+    return render(request, "plan.html", ctx)
+
+
+@router.post("/plan/sync")
+def plan_sync(session: Session = Depends(get_session)):
+    profile = _profile(session)
+    result = sync_plans(session, profile)
+    session.commit()
+    return _redirect(
+        "/coach/plan",
+        f"Synced {result['jobs_seen']} job(s): {result['created']} new plan(s), "
+        f"{result['updated']} refreshed, {result['interviews']} interview(s).",
+    )
+
+
+@router.post("/plan/job/{job_id}")
+def plan_for_job(job_id: int, session: Session = Depends(get_session)):
+    profile = _profile(session)
+    job = session.get(DiscoveredJob, job_id)
+    if job is None:
+        raise HTTPException(404, "Job not found")
+    plan = build_plan(session, job, profile)
+    session.commit()
+    return _redirect(f"/coach/plan?plan_id={plan.id}", "Preparation plan created from the job description.")
+
+
+@router.post("/schedule")
+def update_schedule(
+    request: Request,
+    learn: int = Form(60),
+    coding: int = Form(45),
+    practical: int = Form(45),
+    interview: int = Form(30),
+    revision: int = Form(30),
+    session: Session = Depends(get_session),
+):
+    profile = _profile(session)
+    profile.schedule = normalise_schedule(
+        {
+            "blocks": [
+                {"key": "learn", "minutes": learn},
+                {"key": "coding", "minutes": coding},
+                {"key": "practical", "minutes": practical},
+                {"key": "interview", "minutes": interview},
+                {"key": "revision", "minutes": revision},
+            ]
+        }
+    )
+    session.commit()
+    return _redirect("/coach/plan", "Daily schedule updated.")
+
+
+@router.get("/progress")
+def progress_page(request: Request, session: Session = Depends(get_session)):
+    profile = _profile(session)
+    stats = progress.dashboard_stats(session, profile)
+    ctx = _ctx(
+        session,
+        request,
+        profile=profile,
+        stats=stats,
+        tracks=progress.track_progress(session, profile.id),
+        weak=progress.weak_topic_rows(session, profile.id, limit=12),
+        history=progress.history_by_day(session, profile.id, days=14),
+        dims=interviewer.dimension_history(session, profile.id),
+        sessions=interviewer.score_history(session, profile.id, limit=10),
+        mistakes=progress.recent_mistakes(session, profile.id, limit=10),
+        attempts=session.scalar(
+            select(func.count(InterviewAnswer.id))
+            .join(InterviewSession, InterviewSession.id == InterviewAnswer.session_id)
+            .where(InterviewSession.profile_id == profile.id)
+        ) or 0,
+        coding_total=stats["coding_total"],
+    )
+    return render(request, "progress.html", ctx)
+
+
+@router.get("/projects")
+def projects_mode():
+    return RedirectResponse("/coach/learn?track=projects", status_code=307)
+
+
+@router.get("/quick")
+def quick_revision(
+    request: Request,
+    track: str = "",
+    session: Session = Depends(get_session),
+):
+    profile = _profile(session)
+    stmt = select(CurriculumTopic).order_by(CurriculumTopic.order_index)
+    if track in TRACKS:
+        stmt = stmt.where(CurriculumTopic.track == track)
+    topics = session.scalars(stmt).all()
+    questions = session.scalars(
+        select(QuestionBankItem).order_by(QuestionBankItem.topic_id, QuestionBankItem.difficulty).limit(200)
+    ).all()
+    by_topic: dict[int, list[QuestionBankItem]] = {}
+    for question in questions:
+        by_topic.setdefault(question.topic_id, []).append(question)
+    ctx = _ctx(
+        session,
+        request,
+        profile=profile,
+        topics=topics,
+        by_topic=by_topic,
+        track=track,
+    )
+    return render(request, "quick.html", ctx)
+
+
+@router.get("/mock-test")
+def mock_test(request: Request, session: Session = Depends(get_session)):
+    profile = _profile(session)
+    ctx = _ctx(session, request, profile=profile, format=INTERVIEW_FORMATS["mock_test"])
+    return render(request, "mock_test.html", ctx)
+
+
+# --------------------------------------------------------------------------
+# JSON API (for the job agent, scripts or a future frontend)
+# --------------------------------------------------------------------------
+@router.get("/api/stats")
+def api_stats(session: Session = Depends(get_session)):
+    profile = _profile(session)
+    return JSONResponse(
+        {
+            "profile_id": profile.id,
+            "stats": progress.dashboard_stats(session, profile),
+            "tracks": progress.track_progress(session, profile.id),
+            "revisions": progress.revision_counts(session, profile.id),
+        }
+    )
+
+
+@router.get("/api/topics")
+def api_topics(track: str = "", session: Session = Depends(get_session)):
+    _ensure_content(session)
+    stmt = select(CurriculumTopic).order_by(CurriculumTopic.order_index)
+    if track in TRACKS:
+        stmt = stmt.where(CurriculumTopic.track == track)
+    rows = session.scalars(stmt).all()
+    return JSONResponse(
+        [
+            {
+                "slug": row.slug,
+                "title": row.title,
+                "track": row.track,
+                "level": row.level,
+                "summary": row.summary,
+                "est_minutes": row.est_minutes,
+            }
+            for row in rows
+        ]
+    )
+
+
+@router.get("/api/topics/{slug}")
+def api_topic(slug: str, session: Session = Depends(get_session)):
+    _ensure_content(session)
+    topic = _topic_by_slug(session, slug)
+    questions = session.scalars(
+        select(QuestionBankItem).where(QuestionBankItem.topic_id == topic.id)
+    ).all()
+    return JSONResponse(
+        {
+            "slug": topic.slug,
+            "title": topic.title,
+            "track": topic.track,
+            "level": topic.level,
+            "explanation": topic.explanation,
+            "key_points": topic.key_points,
+            "misconceptions": topic.misconceptions,
+            "expectations": topic.expectations,
+            "real_world": topic.real_world,
+            "questions": [
+                {
+                    "id": q.id,
+                    "prompt": q.prompt,
+                    "difficulty": q.difficulty,
+                    "simple_answer": q.simple_answer,
+                    "interview_answer": q.interview_answer,
+                    "advanced_answer": q.advanced_answer,
+                    "followups": q.followups,
+                }
+                for q in questions
+            ],
+        }
+    )
+
+
+@router.get("/api/due")
+def api_due(limit: int = 20, session: Session = Depends(get_session)):
+    profile = _profile(session)
+    rows = progress.due_revisions(session, profile.id, limit=min(limit, 100))
+    return JSONResponse(
+        [
+            {
+                "id": row["item"].id,
+                "type": row["item"].item_type,
+                "label": row["label"],
+                "due_at": row["item"].due_at.isoformat(),
+                "overdue_days": row["overdue_days"],
+            }
+            for row in rows
+        ]
+    )
+
+
+@router.post("/api/answer")
+async def api_answer(request: Request, session: Session = Depends(get_session)):
+    payload = await request.json()
+    question_id = payload.get("question_id")
+    if not question_id:
+        raise HTTPException(400, "question_id is required")
+    question = session.get(QuestionBankItem, int(question_id))
+    if question is None:
+        raise HTTPException(404, "Question not found")
+    evaluation = evaluate_answer(question, str(payload.get("answer", "")))
+    return JSONResponse(evaluation.as_dict())
+
+
+@router.post("/api/sync")
+def api_sync(session: Session = Depends(get_session)):
+    profile = _profile(session)
+    result = sync_plans(session, profile)
+    session.commit()
+    return JSONResponse(result)
+
+
+@router.get("/api/health")
+def api_health(session: Session = Depends(get_session)):
+    return JSONResponse(
+        {
+            "status": "ok",
+            "topics": session.scalar(select(func.count(CurriculumTopic.id))) or 0,
+            "questions": session.scalar(select(func.count(QuestionBankItem.id))) or 0,
+            "exercises": session.scalar(select(func.count(CodingExercise.id))) or 0,
+            "companies": session.scalar(select(func.count(CompanyResearch.id))) or 0,
+            "plans": session.scalar(select(func.count(JobPreparationPlan.id))) or 0,
+            "content_modules": {
+                "topics": len(TOPICS),
+                "questions": len(QUESTIONS),
+                "exercises": len(EXERCISES),
+            },
+        }
+    )

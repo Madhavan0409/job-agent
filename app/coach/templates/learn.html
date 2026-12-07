@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% block title %}Learn · Interview Coach{% endblock %}
+{% block head %}<link rel="stylesheet" href="/coach-static/coach.css">{% endblock %}
+{% block content %}
+{% set coach_page = 'learn' %}
+{% include "partials/coach_nav.html" %}
+
+<section class="coach-hero">
+  <div>
+    <h1>Learn</h1>
+    <p>Concepts first, then questions. Every topic has a plain explanation, the expectations an interviewer has,
+      common misconceptions, and at least one authored question with three answer levels.</p>
+  </div>
+  <div class="hero-actions">
+    <a class="btn" href="/coach/quick">Quick revision cards</a>
+  </div>
+</section>
+
+<form class="card" method="get" action="/coach/learn" style="margin-bottom:16px">
+  <div class="inline-form">
+    <select name="track">
+      <option value="">All tracks</option>
+      {% for key, label in TRACKS.items() %}
+      <option value="{{ key }}" {{ 'selected' if track == key }}>{{ label }} ({{ counts.get(key, 0) }})</option>
+      {% endfor %}
+    </select>
+    <select name="level">
+      <option value="">Any level</option>
+      {% for value in ['beginner', 'intermediate', 'advanced'] %}
+      <option value="{{ value }}" {{ 'selected' if level == value }}>{{ value|title }}</option>
+      {% endfor %}
+    </select>
+    <input type="search" name="q" value="{{ q }}" placeholder="Search title or summary">
+    <button class="btn primary small" type="submit">Filter</button>
+    <a class="btn small" href="/coach/learn">Reset</a>
+    <span class="muted small">{{ topics|length }} topic(s)</span>
+  </div>
+</form>
+
+<div class="card">
+  <div class="topic-list">
+    {% for topic in topics %}
+    {% set score = scores.get(topic.id) %}
+    <a class="topic-row" href="/coach/learn/{{ topic.slug }}">
+      <div>
+        <div class="title">{{ topic.title }}</div>
+        <div class="muted small">{{ topic.summary }}</div>
+      </div>
+      <div class="meta">
+        <span class="pill">{{ topic.level }}</span>
+        <span class="muted">{{ topic.est_minutes }} min</span>
+        <span class="score {{ score.score|score_class if score else 'muted' }}">
+          {{ (score.score|round|int ~ '%') if score else 'not scored' }}
+        </span>
+      </div>
+    </a>
+    {% else %}
+    <div class="empty">No topics match this filter.</div>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}

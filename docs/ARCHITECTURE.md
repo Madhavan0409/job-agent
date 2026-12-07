@@ -64,6 +64,7 @@ The agent is a single Python process with three surfaces: a CLI, a local FastAPI
 | `app/tracking/reports.py` | Daily Markdown report, optional SMTP. |
 | `app/pipeline.py` | Six-step daily run with per-job transactions. |
 | `app/api/*` | Dashboard, JSON endpoints, local-only guard, ATS harness. |
+| `app/coach/*` | Additive interview coach: 15 tables in the same database, authored curriculum, rubric scoring, sandboxed exercise runner, evidence-labelled company research, plans built from `discovered_jobs` / `job_applications`. Mounted at `/coach`. |
 | `app/demo.py` | Labelled fixture listings and the local harness job. |
 
 ## 2. Daily pipeline

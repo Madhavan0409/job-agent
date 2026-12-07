@@ -19,7 +19,7 @@ python -m pytest -q
 ```
 
 ```text
-40 passed, 13 warnings in 35.41s
+131 passed, 13 warnings in 134.23s (0:02:14)
 ```
 
 The 13 warnings are a `langsmith` deprecation notice from the installed LangChain dependency, not from this project.
@@ -33,6 +33,22 @@ The 13 warnings are a `langsmith` deprecation notice from the installed LangChai
 | `tests/test_materials.py` | 7 | Profile is the only source; invented years/metrics/emails are flagged; clean profile text passes; salary/legal/consent/demographic fields require approval; phone is never invented. |
 | `tests/test_api.py` | 7 | Dashboard renders; `/health` reports LLM and live state; demo seeding then job browsing; job detail and 404; import page; unknown route; stats endpoint. |
 | `tests/test_apply_e2e.py` | 4 | Full Playwright submission to the local harness with confirmation; CAPTCHA pauses instead of bypassing; missing resume is refused; dry-run fills but never submits. |
+
+### Interview coach (added 7 December 2026)
+
+| File | Tests | What is asserted |
+|---|---:|---|
+| `tests/test_coach_content.py` | 13 | 102 topics / 48 questions / 19 exercises validate; every topic has three answer levels; slugs unique; tracks consistent. |
+| `tests/test_coach_evaluation.py` | 11 | Weights sum to 1.0; strong answer scores ≥ 75; thin answer capped at 25; keyword stuffing capped; negated wrong claims are not penalised; LLM cannot lift a capped score. |
+| `tests/test_coach_coding.py` | 27 | Python, SQL and static harnesses; blocked imports/`eval`/`open`; wrong answers fail; per-case results; in-memory SQL with write statements rejected. |
+| `tests/test_coach_interview.py` | 8 | Start/answer/finalise state machine; scores and dimensions persisted; weak topics and revisions created; no answers accepted after completion. |
+| `tests/test_coach_company.py` | 9 | Private/loopback/file URLs refused; JD-only research yields `PREDICTED` only; reported experiences labelled and sourced; upsert, not duplicate. |
+| `tests/test_coach_integration.py` | 7 | Skill extraction and topic mapping; a discovered job is **not** an interview; `interview_scheduled` creates the plan and revisions; plan progress follows knowledge scores. |
+| `tests/test_coach_progress.py` | 7 | EMA knowledge updates; weak-topic thresholds; SM-2 intervals and lapses; dashboard aggregates and 14-day history. |
+| `tests/test_coach_api.py` | 9 | Every coach page renders; topic answer form returns rubric feedback; coding run returns test results; interview and company flows over HTTP; JSON endpoints; 404s. |
+
+A running-server check (`python scripts/coach_smoke.py`) requested all 12 coach
+pages plus the topic detail page and received HTTP 200 with HTML for each.
 
 ### End-to-end detail
 
