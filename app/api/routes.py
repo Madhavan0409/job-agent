@@ -6,7 +6,7 @@ import logging
 import threading
 import time
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
@@ -29,6 +29,7 @@ from app.db.models import (
     JobMatchScore,
     JobSource,
     ResumeVersion,
+    SearchRun,
 )
 from app.demo import ensure_harness_job, harness_status
 from app.discovery.manual_links import search_links
@@ -37,9 +38,12 @@ from app.discovery.url_import import import_from_url
 from app.domain.llm import OllamaClient
 from app.domain.matching import run_matching
 from app.domain.profile import load_profile, sync_profile_to_db
+from app.domain.scoring import SCORE_VERSION
 from app.domain.text import clean_text
 from app.materials.generator import generate_materials
 from app.pipeline import RunOptions, run_daily
+from app.recruitment.query import parse_search_request
+from app.recruitment.report import GROUPS, JobRecord, build_shortlist, group_for, latest_score
 from app.tracking import service as tracking
 
 log = logging.getLogger(__name__)
@@ -242,7 +246,7 @@ def jobs(
             JobMatchScore,
             (JobMatchScore.job_id == DiscoveredJob.id)
             & (JobMatchScore.profile_id == profile_row.id)
-            & (JobMatchScore.score_version == "v1"),
+            & (JobMatchScore.score_version == SCORE_VERSION),
         )
         .order_by(JobMatchScore.total_score.desc().nullslast(), DiscoveredJob.first_seen_at.desc())
         .limit(300)
@@ -711,3 +715,430 @@ def api_jobs(limit: int = 50, session: Session = Depends(get_session)):
         }
         for job in rows
     ]
+
+
+# --------------------------------------------------------------------------
+# Recruitment search (dynamic role/location, company discovery, eligibility)
+# --------------------------------------------------------------------------
+def _parse_salary(value: str) -> float | None:
+    import re
+
+    match = re.search(r"(\d+(?:\.\d+)?)", value or "")
+    return float(match.group(1)) if match else None
+
+
+def _job_kind(job: DiscoveredJob) -> str:
+    text = f"{job.employment_kind} {job.employment_type} {job.title}".lower()
+    if "intern" in text:
+        return "internship"
+    if "trainee" in text:
+        return "trainee"
+    if "contract" in text:
+        return "contract"
+    if "part" in text and "time" in text:
+        return "part_time"
+    if "full" in text and "time" in text:
+        return "full_time"
+    return job.employment_kind or ""
+
+
+def _filtered_records(
+    session: Session,
+    req,
+    *,
+    eligibility: str = "",
+    verification: str = "",
+    include_expired: bool = False,
+    limit: int = 200,
+) -> list[JobRecord]:
+    profile_row, _profile = _active_profile(session)
+    stmt = (
+        select(DiscoveredJob, JobMatchScore)
+        .outerjoin(
+            JobMatchScore,
+            (JobMatchScore.job_id == DiscoveredJob.id)
+            & (JobMatchScore.profile_id == profile_row.id)
+            & (JobMatchScore.score_version == SCORE_VERSION),
+        )
+        .order_by(JobMatchScore.total_score.desc().nullslast(), DiscoveredJob.last_seen_at.desc())
+        .limit(1000)
+    )
+    if not include_expired:
+        stmt = stmt.where(DiscoveredJob.is_active.is_(True))
+
+    records: list[JobRecord] = []
+    for job, score in session.execute(stmt).all():
+        if job.dismissed_by_user:
+            continue
+        if req.role and not req.matches_title(job.title):
+            continue
+        if req.location and not req.matches_location(job.location or "", job.work_mode or ""):
+            continue
+        if req.employment:
+            kind = _job_kind(job)
+            if kind and kind != "trainee" and kind not in set(req.employment):
+                continue
+            if kind == "trainee" and not ({"internship", "full_time"} & set(req.employment)):
+                continue
+        if req.work_mode != "all" and req.work_mode not in (job.work_mode or ""):
+            continue
+        if req.salary_min is not None:
+            salary = _parse_salary(job.salary_text or "")
+            if salary is not None and salary < req.salary_min:
+                continue
+        if req.freshness_days:
+            cutoff = datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(days=req.freshness_days)
+            if job.last_seen_at and job.last_seen_at < cutoff:
+                continue
+        if eligibility and (job.eligibility_verdict or "") != eligibility:
+            continue
+        if verification and (job.verification_level or "") != verification:
+            continue
+        record = JobRecord(job=job, score=score)
+        record.group = group_for(
+            job,
+            score,
+            float(get_settings().preference("eligibility", "max_required_experience_years", default=2)),
+        )
+        records.append(record)
+        if len(records) >= limit:
+            break
+    return records
+
+
+@router.get("/search")
+def search_page(
+    request: Request,
+    role: str = "AI Engineer",
+    location: str = "Bengaluru",
+    experience: str = "fresher_2",
+    employment: str = "internship,full_time",
+    work_mode: str = "all",
+    salary_min: str = "",
+    freshness: int = 30,
+    eligibility: str = "",
+    verification: str = "",
+    session: Session = Depends(get_session),
+):
+    prefs = get_settings().preferences
+    employment_list = [part.strip() for part in employment.split(",") if part.strip()]
+    req = parse_search_request(
+        role=role,
+        prefs=prefs,
+        location=location,
+        experience=experience,
+        employment=employment_list,
+        work_mode=work_mode,
+        salary_min=_parse_salary(salary_min) if salary_min else None,
+        freshness_days=freshness,
+        limit=200,
+    )
+    records = _filtered_records(
+        session, req, eligibility=eligibility, verification=verification
+    )
+
+    grouped = {group: [] for group in GROUPS}
+    for record in records:
+        grouped.setdefault(record.group, []).append(record)
+    for values in grouped.values():
+        values.sort(key=lambda rec: -(rec.score.total_score if rec.score else 0))
+
+    latest_run = session.scalar(select(SearchRun).order_by(SearchRun.id.desc()).limit(1))
+    source_health = (latest_run.stats or {}).get("source_health", []) if latest_run else []
+
+    counts = {group: len(values) for group, values in grouped.items()}
+    stats = {
+        "total": len(records),
+        "eligible": sum(1 for rec in records if rec.job.eligibility_verdict == "ELIGIBLE"),
+        "potentially": sum(
+            1 for rec in records if (rec.job.eligibility_verdict or "").startswith("POTENTIALLY")
+        ),
+        "not_eligible": sum(1 for rec in records if rec.job.eligibility_verdict == "NOT ELIGIBLE"),
+        "internships": sum(1 for rec in records if _job_kind(rec.job) == "internship"),
+        "verified": sum(
+            1
+            for rec in records
+            if (rec.job.verification_level or "") in {"official", "page_checked", "public_api"}
+        ),
+    }
+    return render(
+        request,
+        "search.html",
+        _ctx(
+            session,
+            request,
+            active="search",
+            role=role,
+            location=location,
+            experience=experience,
+            employment=",".join(employment_list),
+            work_mode=work_mode,
+            salary_min=salary_min,
+            freshness=freshness,
+            eligibility=eligibility,
+            verification=verification,
+            role_plan=req.role_plan.as_dict(),
+            groups=[{"name": group, "records": grouped.get(group, [])} for group in GROUPS],
+            counts=counts,
+            stats=stats,
+            latest_run=latest_run,
+            source_health=source_health,
+            manual_links=(latest_run.stats or {}).get("manual_links", []) if latest_run else [],
+        ),
+    )
+
+
+def _run_search_job(
+    payload: dict[str, Any],
+    *,
+    offline: bool = False,
+) -> dict[str, Any]:
+    from app.recruitment.service import SearchOptions, run_search
+
+    settings = get_settings()
+    req = parse_search_request(
+        payload.get("query") or "",
+        prefs=settings.preferences,
+        role=payload.get("role") or None,
+        location=payload.get("location") or None,
+        experience=payload.get("experience") or None,
+        employment=payload.get("employment") or None,
+        work_mode=payload.get("work_mode") or None,
+        salary_min=payload.get("salary_min"),
+        freshness_days=int(payload.get("freshness_days") or payload.get("freshness") or 30),
+        limit=int(payload.get("limit") or 50),
+    )
+    options = SearchOptions(
+        verify_top=int(payload.get("verify_top") or 0) if offline else int(payload.get("verify_top") or 6),
+        probe_careers=not offline and bool(payload.get("probe_careers", True)),
+        include_feeds=not offline,
+        include_boards=not offline,
+        prepare=bool(payload.get("prepare", True)),
+        prepare_limit=int(payload.get("prepare_limit") or 5),
+        dry_run=True,
+    )
+    with session_scope() as session:
+        result = run_search(
+            session, req, settings, options, adapters=[] if offline else None
+        )
+        shortlist = result.pop("shortlist")
+        return {
+            "ok": True,
+            "run_id": result["run_id"],
+            "report_path": result["report_path"],
+            "stats": result["stats"],
+            "groups": {
+                group: [record.as_dict() for record in records]
+                for group, records in shortlist.grouped.items()
+            },
+            "notes": shortlist.notes,
+            "source_health": result["stats"].get("source_health", []),
+        }
+
+
+@router.post("/search/run")
+def search_run(
+    request: Request,
+    background: BackgroundTasks,
+    query: str = Form(""),
+    role: str = Form(""),
+    location: str = Form("Bengaluru"),
+    experience: str = Form("fresher_2"),
+    employment: str = Form("internship,full_time"),
+    work_mode: str = Form("all"),
+    salary_min: str = Form(""),
+    freshness: int = Form(30),
+    prepare: str = Form("on"),
+):
+    payload = {
+        "query": query,
+        "role": role or None,
+        "location": location,
+        "experience": experience,
+        "employment": [p for p in employment.split(",") if p],
+        "work_mode": work_mode,
+        "salary_min": _parse_salary(salary_min) if salary_min else None,
+        "freshness_days": freshness,
+        "prepare": bool(prepare),
+    }
+
+    def job() -> None:
+        try:
+            _run_search_job(payload, offline=False)
+        except Exception:  # noqa: BLE001 - background task must log, not crash
+            log.exception("Search run failed")
+
+    background.add_task(job)
+    return _redirect(
+        f"/search?role={role}&location={location}&experience={experience}&employment={employment}&work_mode={work_mode}",
+        "Search started. Refresh in a minute for results.",
+    )
+
+
+@router.get("/api/search")
+def api_search(
+    role: str = "",
+    location: str = "Bengaluru",
+    experience: str = "fresher_2",
+    employment: str = "internship,full_time",
+    work_mode: str = "all",
+    salary_min: str = "",
+    freshness: int = 30,
+    eligibility: str = "",
+    verification: str = "",
+    include_expired: int = 0,
+    session: Session = Depends(get_session),
+):
+    req = parse_search_request(
+        role=role,
+        prefs=get_settings().preferences,
+        location=location,
+        experience=experience,
+        employment=[p for p in employment.split(",") if p],
+        work_mode=work_mode,
+        salary_min=_parse_salary(salary_min) if salary_min else None,
+        freshness_days=freshness,
+        limit=200,
+    )
+    records = _filtered_records(
+        session,
+        req,
+        eligibility=eligibility,
+        verification=verification,
+        include_expired=bool(include_expired),
+    )
+    return {
+        "request": req.as_dict(),
+        "count": len(records),
+        "jobs": [record.as_dict() for record in records],
+    }
+
+
+@router.post("/api/search/run")
+def api_search_run(payload: dict[str, Any] | None = None):
+    payload = payload or {}
+    return JSONResponse(_run_search_job(payload, offline=bool(payload.get("offline", True))))
+
+
+@router.post("/jobs/{job_id}/save")
+def toggle_save(job_id: int, session: Session = Depends(get_session)):
+    job = session.get(DiscoveredJob, job_id)
+    if job is None:
+        raise HTTPException(404, "Job not found")
+    job.saved_by_user = not job.saved_by_user
+    session.commit()
+    return _redirect("/search", "Saved." if job.saved_by_user else "Removed from saved.")
+
+
+@router.post("/jobs/{job_id}/dismiss")
+def toggle_dismiss(job_id: int, session: Session = Depends(get_session)):
+    job = session.get(DiscoveredJob, job_id)
+    if job is None:
+        raise HTTPException(404, "Job not found")
+    job.dismissed_by_user = not job.dismissed_by_user
+    session.commit()
+    return _redirect("/search", "Rejected and hidden." if job.dismissed_by_user else "Restored.")
+
+
+@router.post("/jobs/{job_id}/prepare")
+def prepare_one(job_id: int, session: Session = Depends(get_session)):
+    from app.pipeline import RunOptions, _prepare_one
+
+    job = session.get(DiscoveredJob, job_id)
+    if job is None:
+        raise HTTPException(404, "Job not found")
+    profile_row, profile = _active_profile(session)
+    score = session.scalar(
+        select(JobMatchScore)
+        .where(
+            JobMatchScore.job_id == job.id,
+            JobMatchScore.profile_id == profile_row.id,
+            JobMatchScore.score_version == SCORE_VERSION,
+        )
+        .limit(1)
+    )
+    if score is None:
+        run_matching(session, profile_row, profile, get_settings(), only_job_ids=[job.id])
+        session.flush()
+        score = session.scalar(
+            select(JobMatchScore)
+            .where(
+                JobMatchScore.job_id == job.id,
+                JobMatchScore.profile_id == profile_row.id,
+                JobMatchScore.score_version == SCORE_VERSION,
+            )
+            .limit(1)
+        )
+    if score is None:
+        return _redirect("/search", "Could not score this job.", error=True)
+    try:
+        outcome = _prepare_one(
+            session,
+            job,
+            score,
+            profile,
+            profile_row.id,
+            get_settings(),
+            RunOptions(dry_run=True, prepare=True, render_pdf=False, verify_top=0),
+            0,
+        )
+    except Exception as exc:  # noqa: BLE001 - surface the error in the UI
+        session.rollback()
+        return _redirect("/search", f"Preparation failed: {exc}", error=True)
+    session.commit()
+    return _redirect(
+        f"/jobs/{job.id}",
+        f"Prepared ({outcome.get('status', 'draft')}); approval is still required.",
+    )
+
+
+@router.post("/jobs/{job_id}/mark-applied")
+def mark_applied(job_id: int, session: Session = Depends(get_session)):
+    job = session.get(DiscoveredJob, job_id)
+    if job is None:
+        raise HTTPException(404, "Job not found")
+    profile_row, _profile = _active_profile(session)
+    application, _created = tracking.get_or_create_application(
+        session, job, profile_row.id, workflow="manual", score=0.0
+    )
+    try:
+        if application.status in {"matched", "discovered", "verified"}:
+            tracking.transition(session, application, "prepared", note="Marked manually applied", source="human")
+        tracking.transition(session, application, "submitted", note="Applied manually by the candidate", source="human")
+    except tracking.TransitionError as exc:
+        session.rollback()
+        return _redirect("/search", str(exc), error=True)
+    session.commit()
+    return _redirect("/applications", "Recorded as manually applied. Add the confirmation reference when you have it.")
+
+
+@router.post("/jobs/{job_id}/approve")
+def approve_for_job(job_id: int, session: Session = Depends(get_session)):
+    job = session.get(DiscoveredJob, job_id)
+    if job is None:
+        raise HTTPException(404, "Job not found")
+    profile_row, _profile = _active_profile(session)
+    application = tracking.find_application(session, job.id, profile_row.id)
+    if application is None:
+        return _redirect("/search", "Prepare this job first; there is nothing to approve.", error=True)
+    approvals = session.scalars(
+        select(ApplicationApproval).where(
+            ApplicationApproval.application_id == application.id,
+            ApplicationApproval.status == "pending",
+        )
+    ).all()
+    if not approvals:
+        return _redirect("/search", "No pending approval for this job.", error=True)
+    for approval in approvals:
+        tracking.decide_approval(
+            session,
+            approval,
+            approved=True,
+            note="Approved in the search dashboard.",
+            decided_by="dashboard",
+        )
+    session.commit()
+    return _redirect(
+        "/applications",
+        "Approved. Nothing is submitted until you explicitly submit or apply manually.",
+    )

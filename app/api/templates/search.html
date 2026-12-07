@@ -1,0 +1,191 @@
+{% extends "base.html" %}
+{% block title %}Search · Job Agent{% endblock %}
+{% block content %}
+<h1>Recruitment search</h1>
+<p class="sub">
+  Free-form role, location and filters. Titles are expanded dynamically; employers are discovered from real
+  job URLs and public ATS boards. Eligibility is deterministic from <code>config/profile.yaml</code>.
+</p>
+
+<form class="filters" method="get" action="/search">
+  <input type="text" name="role" value="{{ role }}" placeholder="Role, e.g. AI Engineer">
+  <input type="text" name="location" value="{{ location }}" placeholder="Location">
+  <select name="experience">
+    <option value="fresher" {{ 'selected' if experience == 'fresher' }}>Fresher</option>
+    <option value="fresher_2" {{ 'selected' if experience == 'fresher_2' }}>Fresher – 2 years</option>
+    <option value="one_three" {{ 'selected' if experience == 'one_three' }}>1 – 3 years</option>
+    <option value="any" {{ 'selected' if experience == 'any' }}>Any experience</option>
+  </select>
+  <select name="employment">
+    <option value="internship,full_time" {{ 'selected' if employment == 'internship,full_time' }}>Internship + Full-time</option>
+    <option value="internship" {{ 'selected' if employment == 'internship' }}>Internships only</option>
+    <option value="full_time" {{ 'selected' if employment == 'full_time' }}>Full-time only</option>
+    <option value="" {{ 'selected' if employment == '' }}>All types</option>
+  </select>
+  <select name="work_mode">
+    <option value="all" {{ 'selected' if work_mode == 'all' }}>Any work mode</option>
+    <option value="remote" {{ 'selected' if work_mode == 'remote' }}>Remote</option>
+    <option value="hybrid" {{ 'selected' if work_mode == 'hybrid' }}>Hybrid</option>
+    <option value="on_site" {{ 'selected' if work_mode == 'on_site' }}>On-site</option>
+  </select>
+  <input type="number" step="0.5" min="0" name="salary_min" value="{{ salary_min }}" placeholder="Min LPA">
+  <input type="number" min="1" max="365" name="freshness" value="{{ freshness }}" placeholder="Fresh (days)">
+  <select name="eligibility">
+    <option value="" {{ 'selected' if not eligibility }}>Any eligibility</option>
+    <option value="ELIGIBLE" {{ 'selected' if eligibility == 'ELIGIBLE' }}>Eligible</option>
+    <option value="POTENTIALLY ELIGIBLE — VERIFY" {{ 'selected' if eligibility.startswith('POTENTIALLY') }}>Potentially eligible</option>
+    <option value="NOT ELIGIBLE" {{ 'selected' if eligibility == 'NOT ELIGIBLE' }}>Not eligible</option>
+  </select>
+  <select name="verification">
+    <option value="" {{ 'selected' if not verification }}>Any verification</option>
+    <option value="official" {{ 'selected' if verification == 'official' }}>Official (ATS board)</option>
+    <option value="page_checked" {{ 'selected' if verification == 'page_checked' }}>Page checked</option>
+    <option value="secondary" {{ 'selected' if verification == 'secondary' }}>Secondary source</option>
+    <option value="unverified" {{ 'selected' if verification == 'unverified' }}>Unverified</option>
+  </select>
+  <button class="btn" type="submit">Filter</button>
+</form>
+
+<div class="row" style="margin: 12px 0;">
+  <span class="chip">Total {{ stats.total }}</span>
+  <span class="chip hi">Eligible {{ stats.eligible }}</span>
+  <span class="chip mid">Potentially eligible {{ stats.potentially }}</span>
+  <span class="chip lo">Not eligible {{ stats.not_eligible }}</span>
+  <span class="chip">Internships {{ stats.internships }}</span>
+  <span class="chip">Verified {{ stats.verified }}</span>
+</div>
+
+<div class="card">
+  <h2>Run a live search</h2>
+  <p class="small muted">
+    Queries free public feeds, public ATS boards and official careers pages, then verifies, scores and
+    prepares drafts. It never submits an application: prepared items wait for your approval.
+  </p>
+  <form method="post" action="/search/run" class="filters">
+    <input type="text" name="query" placeholder="Optional free-form request, e.g. AI Engineer / Bengaluru / Fresher-2 yrs / Internship + Full-time / All / Paid">
+    <input type="hidden" name="role" value="{{ role }}">
+    <input type="hidden" name="location" value="{{ location }}">
+    <input type="hidden" name="experience" value="{{ experience }}">
+    <input type="hidden" name="employment" value="{{ employment }}">
+    <input type="hidden" name="work_mode" value="{{ work_mode }}">
+    <input type="hidden" name="salary_min" value="{{ salary_min }}">
+    <input type="hidden" name="freshness" value="{{ freshness }}">
+    <label class="small"><input type="checkbox" name="prepare" checked> prepare drafts</label>
+    <button class="btn" type="submit">Run search</button>
+  </form>
+  <p class="tiny muted">
+    Expanded title patterns:
+    {% for pattern in role_plan.title_patterns[:12] %}<span class="chip muted">{{ pattern }}</span> {% endfor %}
+  </p>
+</div>
+
+{% if latest_run %}
+<div class="card">
+  <h2>Latest search run #{{ latest_run.id }}</h2>
+  <p class="small">
+    <strong>{{ latest_run.role }}</strong> · {{ latest_run.location }} · {{ latest_run.experience }} ·
+    {{ latest_run.employment }} · mode {{ latest_run.work_mode }} · {{ latest_run.status }}
+    {% if latest_run.finished_at %} · finished {{ latest_run.finished_at|short_dt }}{% endif %}
+  </p>
+  {% if latest_run.report_path %}
+  <p class="tiny muted">Report: {{ latest_run.report_path }}</p>
+  {% endif %}
+  {% if source_health %}
+  <table>
+    <tr><th>Source</th><th>Query</th><th>Success</th><th>Retrieved</th><th>New</th><th>Duplicates</th><th>Relevant</th><th>Verified</th><th>Errors</th></tr>
+    {% for row in source_health %}
+    <tr>
+      <td class="small">{{ row.source }}</td>
+      <td class="tiny muted">{{ row.query }}</td>
+      <td><span class="chip {{ 'hi' if row.success else 'lo' }}">{{ 'yes' if row.success else 'no' }}</span></td>
+      <td>{{ row.retrieved or 0 }}</td>
+      <td>{{ row.new or 0 }}</td>
+      <td>{{ row.duplicates or 0 }}</td>
+      <td>{{ row.relevant or 0 }}</td>
+      <td>{{ row.verified or 0 }}</td>
+      <td class="tiny muted">{{ (row.errors or [])|join('; ') or '—' }}</td>
+    </tr>
+    {% endfor %}
+  </table>
+  {% endif %}
+</div>
+{% endif %}
+
+{% for group in groups %}
+<div class="card">
+  <h2>{{ group.name }} ({{ group.records|length }})</h2>
+  {% if not group.records %}
+  <div class="empty">None.</div>
+  {% endif %}
+  {% for record in group.records %}
+  {% set job = record.job %}
+  <div style="border-top: 1px solid var(--line); padding: 10px 0;">
+    <div class="row" style="justify-content: space-between;">
+      <div>
+        <a href="/jobs/{{ job.id }}"><strong>{{ job.title }}</strong></a>
+        <span class="small muted"> — {{ job.company or 'Company not disclosed' }}</span>
+        <div class="tiny muted">
+          {{ job.location or 'Location not disclosed' }} ·
+          {{ (job.work_mode or 'unknown')|replace('_', ' ') }} ·
+          {{ job.employment_kind or job.employment_type or 'type not disclosed' }} ·
+          source {{ job.source_key }}
+          {% if job.posted_at %} · posted {{ job.posted_at|short_dt }}{% endif %}
+          {% if job.deadline %} · deadline {{ job.deadline|short_dt }}{% endif %}
+          · last verified {{ (job.verified_at or job.last_seen_at)|short_dt }}
+        </div>
+      </div>
+      <div class="row">
+        {% if record.score %}
+        <span class="score {{ 'hi' if record.score.total_score >= 85 else ('mid' if record.score.total_score >= 70 else 'lo') }}">{{ "%.1f"|format(record.score.total_score) }}</span>
+        {% endif %}
+        <span class="chip {{ 'hi' if job.eligibility_verdict == 'ELIGIBLE' else ('mid' if job.eligibility_verdict.startswith('POTENTIALLY') else 'lo') }}">{{ job.eligibility_verdict }}</span>
+        <span class="chip muted">{{ (job.verification_level or 'unverified')|replace('_', ' ') }}</span>
+      </div>
+    </div>
+    <details>
+      <summary class="small">All 23 fields</summary>
+      <table>
+        {% for label, value in record.fields() %}
+        <tr><th style="width: 220px;">{{ label }}</th><td class="small">{{ value }}</td></tr>
+        {% endfor %}
+      </table>
+    </details>
+    <div class="row" style="margin-top: 6px;">
+      <a class="btn small" href="/jobs/{{ job.id }}">Review</a>
+      <a class="btn small" href="{{ job.url }}" target="_blank" rel="noopener noreferrer">Open listing ↗</a>
+      <form method="post" action="/jobs/{{ job.id }}/prepare" style="display:inline;">
+        <button class="btn small" type="submit">Prepare draft</button>
+      </form>
+      <form method="post" action="/jobs/{{ job.id }}/approve" style="display:inline;">
+        <button class="btn small" type="submit">Approve</button>
+      </form>
+      <form method="post" action="/jobs/{{ job.id }}/save" style="display:inline;">
+        <button class="btn small" type="submit">{{ 'Unsave' if job.saved_by_user else 'Save' }}</button>
+      </form>
+      <form method="post" action="/jobs/{{ job.id }}/dismiss" style="display:inline;">
+        <button class="btn small" type="submit">{{ 'Restore' if job.dismissed_by_user else 'Reject' }}</button>
+      </form>
+      <form method="post" action="/jobs/{{ job.id }}/mark-applied" style="display:inline;">
+        <button class="btn small" type="submit">Mark manually applied</button>
+      </form>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% endfor %}
+
+<div class="card">
+  <h2>Manual review links</h2>
+  <p class="small muted">
+    Sites whose terms prohibit automated access. These open a normal human search; nothing is scraped or
+    auto-submitted.
+  </p>
+  {% if manual_links %}
+  {% for link in manual_links %}
+  <div class="small"><a href="{{ link.url }}" target="_blank" rel="noopener noreferrer">{{ link.name }}</a> — {{ link.note }}</div>
+  {% endfor %}
+  {% else %}
+  <div class="empty">Run a search to generate links for this request.</div>
+  {% endif %}
+</div>
+{% endblock %}

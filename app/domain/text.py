@@ -144,13 +144,15 @@ def days_since(value: datetime | None) -> int | None:
 
 
 def parse_experience_years(text: str, title: str = "") -> float | None:
-    """Smallest experience requirement found in a job description/title.
+    """Smallest *required* experience found in a job description/title.
 
     Returns None when nothing is stated (unknown, not zero). Sentences that
-    describe the company's own experience ("our team has 10+ years") are
-    ignored so a fresher role is not misclassified.
+    describe the company's own experience ("our team has 10+ years") and
+    clauses marked "preferred"/"nice to have" are ignored, so a fresher role
+    is not misclassified by a preferred-experience line.
     """
-    haystack = normalize(f"{title} \n {text}")
+    raw = f"{title}\n{text or ''}"
+    haystack = normalize(raw)
 
     if re.search(r"\b(fresher|freshers|entry[\s-]?level|graduate trainee|no prior experience)\b", haystack):
         return 0.0
@@ -168,8 +170,31 @@ def parse_experience_years(text: str, title: str = "") -> float | None:
         "industry experience",
         "years in business",
     )
-    sentences = re.split(r"(?<=[.!?;])\s+|\n+", haystack)
-    relevant = [s for s in sentences if not any(marker in s for marker in company_markers)]
+    preferred_markers = (
+        "preferred",
+        "nice to have",
+        "good to have",
+        "bonus",
+        "desirable",
+        "added advantage",
+        "a plus",
+    )
+    required_markers = ("required", "must", "mandatory", "minimum", "at least", "essential")
+
+    sentences = [
+        normalize(part)
+        for part in re.split(r"(?<=[.!?;])\s+|\n+", raw)
+        if part.strip()
+    ]
+    relevant = []
+    for sentence in sentences:
+        if any(marker in sentence for marker in company_markers):
+            continue
+        if any(marker in sentence for marker in preferred_markers) and not any(
+            marker in sentence for marker in required_markers
+        ):
+            continue
+        relevant.append(sentence)
 
     candidates: list[float] = []
     for sentence in relevant:

@@ -66,7 +66,59 @@ def get_session() -> Iterator[Session]:
 
 MIGRATIONS: list[tuple[int, str, str]] = [
     (1, "baseline_schema", "Initial schema: candidate profile, jobs, scores, applications, logs."),
+    (2, "recruitment_intelligence", "Verification levels, structured requirements, eligibility verdicts, companies and search runs."),
 ]
+
+# Additive columns for databases created before migration 2. CREATE TABLE
+# already handles fresh databases, so this only touches existing tables.
+COLUMN_MIGRATIONS: dict[str, dict[str, str]] = {
+    "discovered_jobs": {
+        "verification_level": "VARCHAR(30) NOT NULL DEFAULT 'unverified'",
+        "company_domain": "VARCHAR(200) NOT NULL DEFAULT ''",
+        "official_url": "TEXT NOT NULL DEFAULT ''",
+        "work_mode": "VARCHAR(20) NOT NULL DEFAULT 'unknown'",
+        "employment_kind": "VARCHAR(30) NOT NULL DEFAULT ''",
+        "requirements": "JSON NOT NULL DEFAULT '{}'",
+        "eligibility_verdict": "VARCHAR(40) NOT NULL DEFAULT 'POTENTIALLY ELIGIBLE — VERIFY'",
+        "eligibility_reasons": "JSON NOT NULL DEFAULT '[]'",
+        "search_query": "VARCHAR(300) NOT NULL DEFAULT ''",
+        "saved_by_user": "BOOLEAN NOT NULL DEFAULT 0",
+        "dismissed_by_user": "BOOLEAN NOT NULL DEFAULT 0",
+        "last_updated_at": "DATETIME",
+    },
+    "job_match_scores": {
+        "verdict": "VARCHAR(40) NOT NULL DEFAULT 'POTENTIALLY ELIGIBLE — VERIFY'",
+        "eligibility_reasons": "JSON NOT NULL DEFAULT '[]'",
+        "requirements": "JSON NOT NULL DEFAULT '{}'",
+    },
+}
+
+
+def _existing_columns(conn, table: str) -> set[str]:
+    try:
+        return {row[1] for row in conn.execute(text(f"PRAGMA table_info({table})"))}
+    except Exception:  # noqa: BLE001 - PostgreSQL and other dialects
+        rows = conn.execute(
+            text(
+                "SELECT column_name FROM information_schema.columns WHERE table_name = :t"
+            ),
+            {"t": table},
+        )
+        return {row[0] for row in rows}
+
+
+def _apply_column_migrations(conn) -> list[str]:
+    applied: list[str] = []
+    for table, columns in COLUMN_MIGRATIONS.items():
+        existing = _existing_columns(conn, table)
+        if not existing:
+            continue  # table does not exist yet; create_all handled it
+        for name, ddl in columns.items():
+            if name in existing:
+                continue
+            conn.execute(text(f"ALTER TABLE {table} ADD COLUMN {name} {ddl}"))
+            applied.append(f"{table}.{name}")
+    return applied
 
 
 def init_db() -> None:
@@ -81,6 +133,9 @@ def init_db() -> None:
 
     Base.metadata.create_all(bind=engine)
     with engine.begin() as conn:
+        applied_columns = _apply_column_migrations(conn)
+        if applied_columns:
+            log.info("Added %s column(s): %s", len(applied_columns), ", ".join(applied_columns))
         conn.execute(
             text(
                 "CREATE TABLE IF NOT EXISTS schema_migrations ("

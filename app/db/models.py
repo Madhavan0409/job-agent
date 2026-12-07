@@ -104,9 +104,26 @@ class DiscoveredJob(TimestampMixin, Base):
     deadline: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
 
     verification_status: Mapped[str] = mapped_column(String(30), default="unverified", index=True)
+    # How strong the evidence is: official | public_api | secondary | page_checked | unverified
+    verification_level: Mapped[str] = mapped_column(String(30), default="unverified", index=True)
     verification_note: Mapped[str] = mapped_column(Text, default="")
     verified_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     http_status: Mapped[int | None] = mapped_column(Integer, nullable=True)
+
+    # Recruitment intelligence (added in migration v2).
+    company_domain: Mapped[str] = mapped_column(String(200), default="")
+    official_url: Mapped[str] = mapped_column(Text, default="")
+    work_mode: Mapped[str] = mapped_column(String(20), default="unknown")  # remote|hybrid|on_site|unknown
+    employment_kind: Mapped[str] = mapped_column(String(30), default="")  # internship|full_time|...
+    requirements: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
+    eligibility_verdict: Mapped[str] = mapped_column(
+        String(40), default="POTENTIALLY ELIGIBLE — VERIFY", index=True
+    )
+    eligibility_reasons: Mapped[list[str]] = mapped_column(JSON, default=list)
+    search_query: Mapped[str] = mapped_column(String(300), default="")
+    saved_by_user: Mapped[bool] = mapped_column(Boolean, default=False, index=True)
+    dismissed_by_user: Mapped[bool] = mapped_column(Boolean, default=False, index=True)
+    last_updated_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
 
     raw: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
     first_seen_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
@@ -145,6 +162,9 @@ class JobMatchScore(Base):
 
     band: Mapped[str] = mapped_column(String(20), default="below_threshold")
     eligibility: Mapped[str] = mapped_column(String(20), default="needs_review")
+    verdict: Mapped[str] = mapped_column(String(40), default="POTENTIALLY ELIGIBLE — VERIFY")
+    eligibility_reasons: Mapped[list[str]] = mapped_column(JSON, default=list)
+    requirements: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
     matched_skills: Mapped[list[str]] = mapped_column(JSON, default=list)
     matched_projects: Mapped[list[str]] = mapped_column(JSON, default=list)
     reasons: Mapped[list[str]] = mapped_column(JSON, default=list)
@@ -302,6 +322,57 @@ class AgentRun(Base):
     finished_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     status: Mapped[str] = mapped_column(String(20), default="running")
     dry_run: Mapped[bool] = mapped_column(Boolean, default=True)
+    stats: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
+    report_path: Mapped[str] = mapped_column(Text, default="")
+    error: Mapped[str] = mapped_column(Text, default="")
+
+
+# --------------------------------------------------------------------------
+# 11. companies (recruitment intelligence)
+# --------------------------------------------------------------------------
+class Company(TimestampMixin, Base):
+    """Employer discovered from a real URL, plus the ATS board it uses.
+
+    Rows are only created from evidence (a job URL, an ATS link on a careers
+    page). Company domains are never guessed from a company name.
+    """
+
+    __tablename__ = "companies"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    name: Mapped[str] = mapped_column(String(200), default="", index=True)
+    domain: Mapped[str] = mapped_column(String(200), default="", index=True)
+    careers_url: Mapped[str] = mapped_column(Text, default="")
+    ats_type: Mapped[str] = mapped_column(String(30), default="")  # greenhouse|lever|ashby|smartrecruiters|workable
+    ats_token: Mapped[str] = mapped_column(String(200), default="")
+    source_url: Mapped[str] = mapped_column(Text, default="")
+    discovered_from: Mapped[str] = mapped_column(String(60), default="")
+    status: Mapped[str] = mapped_column(String(30), default="discovered", index=True)
+    jobs_seen: Mapped[int] = mapped_column(Integer, default=0)
+    last_checked_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    last_error: Mapped[str] = mapped_column(Text, default="")
+    notes: Mapped[str] = mapped_column(Text, default="")
+    raw: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
+
+
+# --------------------------------------------------------------------------
+# 12. search_runs (recruitment intelligence)
+# --------------------------------------------------------------------------
+class SearchRun(Base):
+    __tablename__ = "search_runs"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    role: Mapped[str] = mapped_column(String(200), default="")
+    location: Mapped[str] = mapped_column(String(200), default="")
+    experience: Mapped[str] = mapped_column(String(40), default="")
+    employment: Mapped[str] = mapped_column(String(120), default="")
+    work_mode: Mapped[str] = mapped_column(String(20), default="all")
+    salary_min: Mapped[float | None] = mapped_column(Float, nullable=True)
+    freshness_days: Mapped[int] = mapped_column(Integer, default=30)
+    limit_count: Mapped[int] = mapped_column(Integer, default=50)
+    status: Mapped[str] = mapped_column(String(20), default="running", index=True)
+    started_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     stats: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
     report_path: Mapped[str] = mapped_column(Text, default="")
     error: Mapped[str] = mapped_column(Text, default="")

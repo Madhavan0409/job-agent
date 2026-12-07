@@ -166,6 +166,63 @@ def cmd_import(args) -> int:
     return 0
 
 
+def cmd_search(args) -> int:
+    from app.db.base import session_scope
+    from app.recruitment.query import parse_search_request
+    from app.recruitment.service import SearchOptions, run_search
+
+    settings = load_settings()
+    employment = [p for p in (args.employment or "").split(",") if p] or None
+    req = parse_search_request(
+        args.query or "",
+        settings.preferences,
+        role=args.role or None,
+        location=args.location or None,
+        experience=args.experience or None,
+        employment=employment,
+        work_mode=args.work_mode or None,
+        salary_min=args.salary_min,
+        freshness_days=args.freshness,
+        limit=args.limit,
+    )
+    options = SearchOptions(
+        verify_top=args.verify_top,
+        probe_careers=not args.no_careers,
+        include_feeds=not args.offline,
+        include_boards=not args.offline,
+        prepare=not args.no_prepare,
+        prepare_limit=args.prepare_limit,
+        dry_run=True,
+    )
+    with session_scope() as session:
+        result = run_search(
+            session,
+            req,
+            settings,
+            options,
+            adapters=[] if args.offline else None,
+        )
+        shortlist = result.pop("shortlist")
+        payload = {
+            "run_id": result["run_id"],
+            "dry_run": result["dry_run"],
+            "report_path": result["report_path"],
+            "stats": result["stats"],
+            "groups": {
+                group: [record.as_dict() for record in records]
+                for group, records in shortlist.grouped.items()
+            },
+            "notes": shortlist.notes,
+        }
+
+    if args.json:
+        _print(payload)
+    else:
+        print(shortlist.markdown())
+        print(f"\nReport written to {result['report_path']}")
+    return 0
+
+
 def cmd_status(args) -> int:
     from app.db.models import AgentRun, JobApplication
     from sqlalchemy import select
@@ -335,6 +392,24 @@ def build_parser() -> argparse.ArgumentParser:
     imp.add_argument("url")
     imp.set_defaults(func=cmd_import)
 
+    search = sub.add_parser("search", help="dynamic recruitment search with eligibility report")
+    search.add_argument("query", nargs="?", default="", help="free-form request")
+    search.add_argument("--role", default="")
+    search.add_argument("--location", default="")
+    search.add_argument("--experience", default="", choices=["fresher", "fresher_2", "one_three", "any"])
+    search.add_argument("--employment", default="", help="internship,full_time")
+    search.add_argument("--work-mode", default="", choices=["", "all", "remote", "hybrid", "on_site"])
+    search.add_argument("--salary-min", type=float, default=None, help="minimum LPA")
+    search.add_argument("--freshness", type=int, default=30, help="days")
+    search.add_argument("--limit", type=int, default=50)
+    search.add_argument("--verify-top", type=int, default=6)
+    search.add_argument("--prepare-limit", type=int, default=5)
+    search.add_argument("--no-prepare", action="store_true")
+    search.add_argument("--no-careers", action="store_true", help="skip careers-page probing")
+    search.add_argument("--offline", action="store_true", help="no network; report stored jobs only")
+    search.add_argument("--json", action="store_true")
+    search.set_defaults(func=cmd_search)
+
     sub.add_parser("status", help="print pipeline status").set_defaults(func=cmd_status)
     sub.add_parser("report", help="print the latest daily report").set_defaults(func=cmd_report)
     sub.add_parser("links", help="print manual search links").set_defaults(func=cmd_links)
@@ -342,6 +417,11 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: list[str] | None = None) -> int:
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(encoding="utf-8", errors="replace")
+        except (AttributeError, OSError):
+            pass
     parser = build_parser()
     args = parser.parse_args(argv)
     settings = load_settings()
