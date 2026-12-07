@@ -67,6 +67,25 @@ sources:
       - "https://weworkremotely.com/categories/remote-data-science-jobs.rss"
     notes: "Add any company career-page RSS feed here."
 
+  # India-capable keyword search. Both need a free API key; without one the
+  # source is reported as a failure ("credentials missing"), never as success.
+  adzuna:
+    name: "Adzuna"
+    kind: "api"
+    enabled: true
+    country: "in"             # India
+    pages: 3
+    results_per_page: 50
+    notes: "Free key. Set ADZUNA_APP_ID and ADZUNA_APP_KEY. Supports city queries."
+
+  jooble:
+    name: "Jooble"
+    kind: "api"
+    enabled: true
+    endpoint: "https://jooble.org/api"
+    pages: 3
+    notes: "Free key. Set JOOBLE_API_KEY. Supports city queries."
+
 # Search links generated for manual review. These are plain URLs shaped
 # like a human search — no scraping, no automation, no login bypass.
 manual_search:

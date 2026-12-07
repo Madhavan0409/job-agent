@@ -36,7 +36,10 @@ def to_job_input(job: DiscoveredJob) -> JobInput:
         tags=list(job.tags or []),
         posted_at=job.posted_at,
         deadline=job.deadline,
-        source_key=job.source_key,
+        source_key=job.source_key or "",
+        work_mode=getattr(job, "work_mode", "unknown") or "unknown",
+        company_domain=getattr(job, "company_domain", "") or "",
+        verification_level=getattr(job, "verification_level", "unverified") or "unverified",
     )
 
 
@@ -66,6 +69,9 @@ def persist_score(
     row.opportunity_score = breakdown.opportunity
     row.band = breakdown.band
     row.eligibility = breakdown.eligibility
+    row.verdict = breakdown.verdict
+    row.eligibility_reasons = breakdown.eligibility_reasons
+    row.requirements = breakdown.requirements
     row.matched_skills = breakdown.matched_skills
     row.matched_projects = breakdown.matched_projects
     row.reasons = breakdown.reasons
@@ -73,6 +79,14 @@ def persist_score(
     row.llm_used = breakdown.llm_used
     row.model = breakdown.model
     row.computed_at = _now()
+
+    # Mirror the decision onto the job so listings and the report can filter
+    # without joining the score table.
+    job.eligibility_verdict = breakdown.verdict
+    job.eligibility_reasons = breakdown.eligibility_reasons
+    job.requirements = breakdown.requirements
+    if not job.last_updated_at:
+        job.last_updated_at = _now()
     session.flush()
     return row
 
@@ -83,8 +97,9 @@ def evaluate_job(
     prefs: dict[str, Any],
     llm_extra: dict[str, Any] | None = None,
     model: str = "deterministic",
+    plan: dict[str, Any] | None = None,
 ) -> ScoreBreakdown:
-    return score_job(to_job_input(job), profile, prefs, llm_extra, model)
+    return score_job(to_job_input(job), profile, prefs, llm_extra, model, plan)
 
 
 def run_matching(
@@ -109,7 +124,17 @@ def run_matching(
         query = query.limit(limit)
     jobs = session.scalars(query).all()
 
-    stats = {"scored": 0, "high": 0, "approval": 0, "low": 0, "rejected": 0, "llm_calls": 0}
+    stats = {
+        "scored": 0,
+        "high": 0,
+        "approval": 0,
+        "low": 0,
+        "rejected": 0,
+        "eligible": 0,
+        "potentially_eligible": 0,
+        "not_eligible": 0,
+        "llm_calls": 0,
+    }
     for job in jobs:
         llm_extra = None
         model = "deterministic"
@@ -129,6 +154,12 @@ def run_matching(
             stats["low"] += 1
         if breakdown.eligibility == "rejected":
             stats["rejected"] += 1
+        if breakdown.verdict == "ELIGIBLE":
+            stats["eligible"] += 1
+        elif breakdown.verdict == "NOT ELIGIBLE":
+            stats["not_eligible"] += 1
+        else:
+            stats["potentially_eligible"] += 1
 
     stats["llm_calls"] = llm.calls if llm else 0
     log.info("Matching: %s", stats)

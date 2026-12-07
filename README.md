@@ -33,13 +33,37 @@ This agent takes the opposite position:
 
 | Stage | Behaviour |
 |---|---|
-| **Discover** | Pulls free public APIs/RSS (Remotive, Jobicy, Himalayas, Arbeitnow, We Work Remotely, custom RSS). Deduplicates by canonical URL. |
-| **Verify** | Deep-checks top candidates: HTTP status, redirects, closed/expired text, schema.org `JobPosting` data, robots.txt-aware import. Feed-only verification is labelled `verified_feed`. |
+| **Discover** | Pulls free public APIs/RSS (Remotive, Jobicy, Himalayas, Arbeitnow, We Work Remotely, custom RSS) plus optional key-gated Adzuna and Jooble searches. Discovers employers from real job URLs, ATS boards and listing-page apply links. Deduplicates by URL, external id and normalised employer/title/location. |
+| **Verify** | Deep-checks top candidates: HTTP status, redirects, closed/expired text, schema.org `JobPosting` data, robots.txt-aware import. Feed-only sightings stay `secondary`; ATS boards are `official`; a fetched page is `page_checked`. |
 | **Score** | Deterministic, explainable score with hard eligibility blockers. Optional local LLM enriches extraction — it never overrides a blocker. |
 | **Prepare** | Tailored resume (PDF + DOCX + HTML), cover letter (PDF + DOCX), application package Markdown, and a structured answer sheet. |
 | **Decide** | Per-domain policy. Default is `manual_only`. Auto-submit needs score ≥ 85, verified listing, eligible candidate, known truthful answers, enabled live mode, and an explicitly authorised domain. |
 | **Track** | Ten tables, a status machine, approval queue, audit log, daily Markdown report, optional SMTP summary. |
 | **Hand off** | Pre-filled search links for platforms that forbid automation; a package and checklist for the rest. |
+
+### Recruitment intelligence (free-form search)
+
+`POST /search` (or `python -m app.cli search "AI Engineer / Bengaluru / Fresher-2 yrs / Internship + Full-time / All / Paid"`) runs a complete research pass:
+
+1. **Parses the request**: role, city, experience band, internship/full-time, work mode, minimum salary and freshness. Unknown fields keep safe defaults.
+2. **Expands titles dynamically** from `config/preferences.yaml` role families plus seniority/role modifiers. No employer or role list is hardcoded.
+3. **Queries several sources in parallel by design**: public feeds, Adzuna/Jooble when keys are configured, ATS job URLs, and up to eight real listing pages for employer/ATS links. Every attempt gets a source-health row; a blocked or credential-less source is a failure, never a silent success.
+4. **Extracts requirements with evidence** (`app/domain/requirements.py`): degrees, branches, batches, experience range, marks, backlogs, age, bond, fee, salary, deadline, work mode, selection steps, documents, required vs preferred skills, and MCA completed vs pursuing.
+5. **Returns one of three verdicts**: `ELIGIBLE`, `POTENTIALLY ELIGIBLE — VERIFY` (unknown or ambiguous criteria), `NOT ELIGIBLE` (a disclosed hard requirement fails). Preference mismatches are notes, not legal rejections.
+6. **Groups results A–F**: eligible fresher roles, paid internships, potentially eligible, experience-required, upcoming/walk-ins, not eligible. Every job shows 23 fields, including first discovered, last verified, posting date, deadline and official URL.
+7. **Prepares drafts only**: resume, cover letter, answers, missing-information list and the approval queue. A search run is always a dry run; nothing is submitted.
+
+Deduplication uses official URL hash, external id, normalised employer+title+location, and same-domain title matching. A listing whose deadline passed or that has not been seen for 45 days is deactivated before the report is built.
+
+### Search dashboard
+
+![Recruitment search dashboard](docs/screenshots/search.png)
+
+*Captured from the running app with the bundled demo dataset
+(`python -m app.cli seed-demo`). The header marks it `DRY RUN`; every job is
+labelled as demo/fixture data. See [Limitations](#limitations) for the live
+feed results on the same build.*
+
 
 ### Screenshots
 
@@ -203,7 +227,11 @@ The test suite is **40 passed** — see **[docs/TEST_RESULTS.md](docs/TEST_RESUL
 
 ## Discovery sources and platform policy
 
-**Queried automatically** (public, free, no login): Remotive API, Jobicy API, Himalayas API, Arbeitnow API, We Work Remotely RSS, and any custom RSS feeds you add.
+**Queried automatically** (public, free, no login): Remotive API, Jobicy API, Himalayas API, Arbeitnow API, We Work Remotely RSS, and any custom RSS feeds you add. Remotive may block automated clients through `robots.txt`; the report then records a failure, not an empty success.
+
+**Optional India-capable search**: Adzuna and Jooble adapters support city queries and pagination. They need free API keys (`ADZUNA_APP_ID`/`ADZUNA_APP_KEY`, `JOOBLE_API_KEY`). Without keys the source-health table says “credentials missing”; the run continues.
+
+**Employer discovery**: every run registers employers only from evidence — a job URL on the employer's own domain, an ATS link on a careers page, or an ATS/careers link found on a real listing page. Up to eight listing pages are sampled, one per employer, and all probes are rate-limited and robots-aware.
 
 **Link-out only** (no scraping, no automation): Naukri, LinkedIn Jobs, Internshala, Wellfound, Indeed India, foundit. The dashboard generates normal human search URLs for these, using the same role queries. Their terms prohibit automated applications, and the agent respects that.
 
@@ -244,6 +272,8 @@ Runtime state lives **outside Git and OneDrive**, in `%LOCALAPPDATA%\job-agent` 
 ```text
 python -m app.cli init-db        create tables / apply migrations
 python -m app.cli discover       fetch free feeds only
+python -m app.cli search "<free-form request>"
+                                  dynamic role/location search, eligibility report and drafts
 python -m app.cli score          score stored jobs (--llm to enrich)
 python -m app.cli verify         deep-check job URLs (--limit N)
 python -m app.cli run-daily      full pipeline; dry-run unless --live
@@ -280,7 +310,9 @@ The current profile deliberately has **no phone number and no expected CTC**. Th
 
 ## Limitations
 
-- **Free feeds are not India-specific.** The agent cannot legally automate Naukri/LinkedIn/Indeed/Internshala/Wellfound; it gives you search links instead. Expect many days where the suitable-listing count is below 25.
+- **Free feeds are mostly remote and global.** On 7 Dec 2026 the live AI Engineer / Bengaluru / fresher–2 years search returned **0 suitable roles** from feeds; Adzuna and Jooble were credential-blocked, so the report is honest about the gap. Configure their free keys for real Bengaluru coverage.
+- **Company discovery depends on public evidence.** If an aggregator hides the apply link, the agent records “no ATS board link found” rather than guessing an employer domain or board token.
+- **The agent cannot legally automate Naukri/LinkedIn/Indeed/Internshala/Wellfound**; it gives you search links instead. Expect many days where the suitable-listing count is below 25.
 - **Live auto-submit is intentionally narrow.** Only an authorised domain with a simple, stable HTML form is supported by the generic adapter. Complex ATS flows (Workday, Greenhouse with custom questions, OTP-gated portals) fall back to manual/assisted.
 - **The local harness is a test target, not an employer.** It proves browser mechanics; it does not prove compatibility with every real ATS.
 - **Verification is best-effort.** A feed can be stale, a page can change after verification, or a listing can be fake. Always check before applying.
@@ -290,8 +322,7 @@ The current profile deliberately has **no phone number and no expected CTC**. Th
 
 ## Roadmap
 
-- Optional Adzuna/Jooble adapter behind a free API key, with India queries.
-- More ATS adapters (Lever, Ashby, Greenhouse) behind explicit per-domain authorisation and tests.
+- More ATS adapters and richer careers-page link extraction.
 - Resume variant A/B tracking tied to interview outcomes.
 - Follow-up reminders from a local `.eml`/IMAP read-only inbox.
 - Postgres option for multi-machine use (schema already portable).
@@ -304,6 +335,7 @@ The current profile deliberately has **no phone number and no expected CTC**. Th
 - [User guide](docs/USER_GUIDE.md)
 - [Security and privacy](docs/SECURITY.md)
 - [Scheduling](docs/SCHEDULING.md)
+- [Recruitment-intelligence plan and audit](docs/recruitment-plan.md)
 - [Test results](docs/TEST_RESULTS.md)
 
 ## Author

@@ -201,6 +201,19 @@ class HttpClient:
             return response.content[: self.max_bytes].decode(response.encoding or "utf-8", errors="replace")
         return response.text
 
+    def post_json(self, url: str, payload: dict[str, Any] | None = None) -> Any | None:
+        if not self.robots_allowed(url):
+            log.warning("robots.txt disallows %s — skipping", url)
+            return None
+        self._throttle()
+        try:
+            response = self._client.post(url, json=payload or {})
+            response.raise_for_status()
+            return response.json()
+        except (httpx.HTTPError, ValueError) as exc:
+            log.warning("POST JSON %s failed: %s", url, type(exc).__name__)
+            return None
+
 
 class SourceAdapter:
     """Base class for discovery sources."""

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import os
 import re
 import xml.etree.ElementTree as ET
 from datetime import datetime
@@ -57,9 +58,8 @@ class RemotiveAdapter(SourceAdapter):
             return []
         params = dict(cfg.get("params") or {})
         data = self.http.get_json(cfg.get("endpoint", "https://remotive.com/api/remote-jobs"), params)
-        if not data:
-            self.notes.append("Remotive API returned no data")
-            return []
+        if data is None:
+            raise RuntimeError("Remotive request failed or was blocked by robots.txt.")
         jobs = []
         for item in data.get("jobs", []):
             jobs.append(
@@ -94,9 +94,8 @@ class JobicyAdapter(SourceAdapter):
             return []
         params = dict(cfg.get("params") or {})
         data = self.http.get_json(cfg.get("endpoint", "https://jobicy.com/api/v2/remote-jobs"), params)
-        if not data:
-            self.notes.append("Jobicy API returned no data")
-            return []
+        if data is None:
+            raise RuntimeError("Jobicy request failed or was blocked.")
         jobs = []
         for item in data.get("jobs", []):
             salary = ""
@@ -135,9 +134,8 @@ class HimalayasAdapter(SourceAdapter):
             return []
         params = dict(cfg.get("params") or {})
         data = self.http.get_json(cfg.get("endpoint", "https://himalayas.app/jobs/api"), params)
-        if not data:
-            self.notes.append("Himalayas API returned no data")
-            return []
+        if data is None:
+            raise RuntimeError("Himalayas request failed or was blocked.")
         jobs = []
         for item in data.get("jobs", []):
             guid = str(item.get("guid") or "")
@@ -178,9 +176,8 @@ class ArbeitnowAdapter(SourceAdapter):
         if not cfg.get("enabled", True):
             return []
         data = self.http.get_json(cfg.get("endpoint", "https://www.arbeitnow.com/api/job-board-api"), cfg.get("params"))
-        if not data:
-            self.notes.append("Arbeitnow API returned no data")
-            return []
+        if data is None:
+            raise RuntimeError("Arbeitnow request failed or was blocked.")
         jobs = []
         for item in data.get("data", []):
             jobs.append(
@@ -203,6 +200,131 @@ class ArbeitnowAdapter(SourceAdapter):
         return self.collect(jobs)
 
 
+class AdzunaAdapter(SourceAdapter):
+    """Adzuna search API (free key). Supports India and city queries.
+
+    The key is read from ``ADZUNA_APP_ID`` / ``ADZUNA_APP_KEY``. Without
+    keys this source raises, so the report says "not configured" instead of
+    pretending the search succeeded.
+    """
+
+    key = "adzuna"
+    name = "Adzuna"
+    kind = "api"
+    query = ""
+    location = ""
+    freshness_days = 30
+
+    def fetch(self) -> list[RawJob]:
+        cfg = self.settings.source_config(self.key)
+        if not cfg.get("enabled", True):
+            return []
+        app_id = os.environ.get("ADZUNA_APP_ID", "").strip()
+        app_key = os.environ.get("ADZUNA_APP_KEY", "").strip()
+        if not app_id or not app_key:
+            raise RuntimeError(
+                "Adzuna credentials missing: set ADZUNA_APP_ID and ADZUNA_APP_KEY."
+            )
+        country = str(cfg.get("country") or "in")
+        base = f"https://api.adzuna.com/v1/api/jobs/{country}/search"
+        jobs: list[RawJob] = []
+        for page in range(1, int(cfg.get("pages") or 3) + 1):
+            params = {
+                "app_id": app_id,
+                "app_key": app_key,
+                "results_per_page": int(cfg.get("results_per_page") or 50),
+                "what": self.query,
+                "where": self.location,
+                "max_days_old": max(int(self.freshness_days or 30), 1),
+                "content-type": "application/json",
+            }
+            data = self.http.get_json(f"{base}/{page}", params)
+            if not data:
+                if page == 1:
+                    raise RuntimeError("Adzuna returned no data (blocked, invalid key or network error).")
+                break
+            results = data.get("results") or []
+            for item in results:
+                company = item.get("company") or {}
+                location = item.get("location") or {}
+                jobs.append(
+                    RawJob(
+                        source_key=self.key,
+                        source_job_id=str(item.get("id") or ""),
+                        url=str(item.get("redirect_url") or ""),
+                        title=clean_text(item.get("title")),
+                        company=clean_text(company.get("display_name")),
+                        description=clean_text(item.get("description")),
+                        location=clean_text(location.get("display_name")) or self.location,
+                        salary_text=(
+                            f"₹{int(item['salary_min']):,}"
+                            if item.get("salary_min")
+                            else ""
+                        ),
+                        employment_type=clean_text(
+                            item.get("contract_time") or item.get("contract_type")
+                        ),
+                        posted_at=parse_datetime(item.get("created")),
+                        raw={"source": "adzuna", "category": item.get("category")},
+                    )
+                )
+            if len(results) < int(params["results_per_page"]):
+                break
+        log.info("Adzuna: %s listings", len(jobs))
+        return self.collect(jobs)
+
+
+class JoobleAdapter(SourceAdapter):
+    """Jooble search API (free key), queried with a POST body."""
+
+    key = "jooble"
+    name = "Jooble"
+    kind = "api"
+    query = ""
+    location = ""
+    freshness_days = 30
+
+    def fetch(self) -> list[RawJob]:
+        cfg = self.settings.source_config(self.key)
+        if not cfg.get("enabled", True):
+            return []
+        key = os.environ.get("JOOBLE_API_KEY", "").strip()
+        if not key:
+            raise RuntimeError("Jooble credentials missing: set JOOBLE_API_KEY.")
+        endpoint = str(cfg.get("endpoint") or "https://jooble.org/api")
+        jobs: list[RawJob] = []
+        for page in range(1, int(cfg.get("pages") or 3) + 1):
+            data = self.http.post_json(
+                f"{endpoint.rstrip('/')}/{key}",
+                {"keywords": self.query, "location": self.location, "page": str(page)},
+            )
+            if not data:
+                if page == 1:
+                    raise RuntimeError("Jooble returned no data (blocked, invalid key or network error).")
+                break
+            results = data.get("jobs") or []
+            for item in results:
+                jobs.append(
+                    RawJob(
+                        source_key=self.key,
+                        source_job_id=str(item.get("id") or ""),
+                        url=str(item.get("link") or ""),
+                        title=clean_text(item.get("title")),
+                        company=clean_text(item.get("company")),
+                        description=clean_text(item.get("snippet")),
+                        location=clean_text(item.get("location")) or self.location,
+                        salary_text=clean_text(item.get("salary")),
+                        employment_type=clean_text(item.get("type")),
+                        posted_at=parse_datetime(item.get("updated")),
+                        raw={"source": "jooble", "source_name": item.get("source")},
+                    )
+                )
+            if len(results) < 20:
+                break
+        log.info("Jooble: %s listings", len(jobs))
+        return self.collect(jobs)
+
+
 class RssAdapter(SourceAdapter):
     """Generic RSS/Atom feed adapter (company career pages, WWR, etc.)."""
 
@@ -220,9 +342,10 @@ class RssAdapter(SourceAdapter):
         if not self.feed_url:
             return []
         response = self.http.get(self.feed_url)
-        if response is None or response.status_code >= 400:
-            self.notes.append(f"RSS fetch failed: {self.feed_url}")
-            return []
+        if response is None:
+            raise RuntimeError(f"RSS request failed: {self.feed_url}")
+        if response.status_code >= 400:
+            raise RuntimeError(f"RSS HTTP {response.status_code}: {self.feed_url}")
         try:
             root = ET.fromstring(response.content)
         except ET.ParseError as exc:
@@ -291,6 +414,8 @@ def build_adapters(settings: Settings | None = None, http: HttpClient | None = N
         "jobicy": JobicyAdapter,
         "himalayas": HimalayasAdapter,
         "arbeitnow": ArbeitnowAdapter,
+        "adzuna": AdzunaAdapter,
+        "jooble": JoobleAdapter,
     }
     for key, cls in classes.items():
         cfg = settings.source_config(key)
