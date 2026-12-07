@@ -101,7 +101,7 @@ job the agent discovered can become a preparation plan without any copy-paste.
   practical 20%, clarity 15%, structure 10% — with hard caps so keyword-stuffed
   or very short answers cannot score well. Every score lists what you covered,
   what was missing and the model answer.
-- **Runnable practice**: 23 Python/SQL exercises executed in a child process
+- **Runnable practice**: 35 Python/SQL exercises executed in a child process
   (20 s timeout, in-memory SQLite for SQL, blocked system imports), with edge
   cases, complexity, an improved solution and a spoken narrative.
 - **Mock interviews** in 12 formats, plus a 15-question timed mock test.

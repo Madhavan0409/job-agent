@@ -20,7 +20,7 @@ Ollama model. No paid API, no subscription, no telemetry.
 | **Dashboard** | `/coach` | Daily plan, knowledge trend, weak topics, due revisions, upcoming interviews, recent mocks. |
 | **Learn** | `/coach/learn` | 383 authored topics across 24 tracks. Each has an explanation, key points, interviewer expectations, misconceptions, real-work usage, and 3 answer levels. |
 | **Revision** | `/coach/revision` | SM-2 style spaced repetition. Grade 0–5 after each recall; the next interval is scheduled from your grade. |
-| **Practice** | `/coach/practice` | 23 runnable coding/SQL exercises with hidden-style tests, complexity notes and an interview narrative. |
+| **Practice** | `/coach/practice` | 35 runnable coding/SQL exercises with hidden-style tests, complexity notes and an interview narrative. |
 | **Interview** | `/coach/interview` | Timed-format mock interviews: one question at a time, scored immediately, finalised with a summary and weak-topic extraction. |
 | **Company** | `/coach/company` | Evidence-classified company research: `VERIFIED`, `REPORTED`, `PREDICTED`, each with a source URL or an explicit "no source" label. |
 | **Weakness** | `/coach/weakness` | Open weak topics with the score that triggered them, sorted by severity. |
@@ -279,7 +279,7 @@ python -m app.cli serve        # http://127.0.0.1:8077/coach
 ```
 
 Content is seeded lazily on the first coach request (383 topics, 3,495 questions,
-23 exercises) and is idempotent, so re-running never duplicates rows.
+35 exercises) and is idempotent, so re-running never duplicates rows.
 
 Optional local model:
 

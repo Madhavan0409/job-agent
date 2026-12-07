@@ -148,11 +148,16 @@ def _ensure_content(session: Session) -> None:
     from the shipped content (for example after this release added tracks).
     Use ``python -m app.coach.cli seed`` after editing existing content.
     """
-    from app.coach.content import QUESTIONS, TOPICS
+    from app.coach.content import EXERCISES, QUESTIONS, TOPICS
 
     topic_count = session.scalar(select(func.count(CurriculumTopic.id))) or 0
     question_count = session.scalar(select(func.count(QuestionBankItem.id))) or 0
-    if topic_count != len(TOPICS) or question_count != len(QUESTIONS):
+    exercise_count = session.scalar(select(func.count(CodingExercise.id))) or 0
+    if (
+        topic_count != len(TOPICS)
+        or question_count != len(QUESTIONS)
+        or exercise_count != len(EXERCISES)
+    ):
         seed_all(session)
     session.commit()
 

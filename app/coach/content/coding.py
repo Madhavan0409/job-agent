@@ -596,6 +596,275 @@ INSERT INTO applications VALUES
         ],
         tags=["deep learning", "attention", "transformers"],
     ),
+    E(
+        "genai-prompt-template",
+        "Build a prompt under a context budget",
+        "generative_ai",
+        "beginner",
+        "Given `system`, a list of `context` passages, `question` and `max_words`, build a prompt: "
+        "a `SYSTEM: <system>` line, then a CONTEXT section with '- <passage>' lines for the passages "
+        "that fit the word budget (whole passages only, in order), then `QUESTION: <question>`. Omit "
+        "the CONTEXT section when no passage fits. Join lines with newlines.",
+        "def solve(system, context, question, max_words):\n    # return the prompt string\n    pass\n",
+        "def solve(system, context, question, max_words):\n    lines = [f'SYSTEM: {system}']\n    selected = []\n    used = 0\n    for passage in context:\n        words = len(passage.split())\n        if used + words <= max_words:\n            selected.append(passage)\n            used += words\n    if selected:\n        lines.append('CONTEXT:')\n        lines.extend(f'- {p}' for p in selected)\n    lines.append(f'QUESTION: {question}')\n    return '\\n'.join(lines)\n",
+        "Budget the context in words, not characters, and never split a passage: a truncated "
+        "passage is worse than an omitted one because it can change the meaning. Keep the system "
+        "and question even when the budget is zero.",
+        "O(number of passages * words per passage).",
+        "Interviewers listen for whether you treat the context as an untrusted, budgeted resource. "
+        "Mention that the budget should reserve room for the answer as well.",
+        cases=[
+            {"args": ["Be concise", ["alpha beta", "gamma delta"], "Why?", 4],
+             "expected": "SYSTEM: Be concise\nCONTEXT:\n- alpha beta\n- gamma delta\nQUESTION: Why?"},
+            {"args": ["Be concise", ["alpha beta", "gamma delta"], "Why?", 3],
+             "expected": "SYSTEM: Be concise\nCONTEXT:\n- alpha beta\nQUESTION: Why?"},
+            {"args": ["Be concise", ["alpha beta"], "Why?", 0],
+             "expected": "SYSTEM: Be concise\nQUESTION: Why?"},
+            {"args": ["S", [], "Q", 10], "expected": "SYSTEM: S\nQUESTION: Q"},
+        ],
+        tags=["genai", "prompting", "context"],
+    ),
+    E(
+        "rag-bm25",
+        "BM25 ranking",
+        "generative_ai",
+        "advanced",
+        "Given `query` (a string) and `docs` (a list of strings), return the BM25 score of every doc "
+        "with k1=1.5 and b=0.75, rounded to 6 decimals. Tokenise on whitespace and lowercase. If "
+        "there are no docs, return []. If every doc is empty, return zeros.",
+        "def solve(query, docs):\n    # return one BM25 score per document\n    pass\n",
+        "import math\nfrom collections import Counter\n\ndef solve(query, docs):\n    terms = query.lower().split()\n    n = len(docs)\n    if not n:\n        return []\n    tokenised = [d.lower().split() for d in docs]\n    avgdl = sum(len(d) for d in tokenised) / n\n    if avgdl == 0:\n        return [0.0] * n\n    scores = []\n    for doc in tokenised:\n        dl = len(doc)\n        counts = Counter(doc)\n        score = 0.0\n        for term in terms:\n            df = sum(1 for d in tokenised if term in d)\n            idf = math.log(1 + (n - df + 0.5) / (df + 0.5))\n            tf = counts.get(term, 0)\n            score += idf * (tf * 2.5) / (tf + 1.5 * (1 - 0.75 + 0.75 * dl / avgdl))\n        scores.append(round(score, 6))\n    return scores\n",
+        "BM25 rewards term frequency with saturation and penalises long documents. The idf term "
+        "downweights terms that appear everywhere. This is why it is a strong lexical baseline before "
+        "adding embeddings.",
+        "O(terms * docs * average doc length) with the simple df recomputation; index df to make it O(terms * total tokens).",
+        "Say that hybrid retrieval (BM25 + vectors) usually beats either alone, and that the k1/b "
+        "parameters control saturation and length normalisation.",
+        cases=[
+            {"args": ["cat", ["cat", "cat cat", "dog"]], "expected": [0.529582, 0.578466, 0.0]},
+            {"args": ["the cat", ["the cat sat", "the dog sat"]], "expected": [0.875469, 0.182322]},
+            {"args": ["cat", []], "expected": []},
+            {"args": ["cat", ["", ""]], "expected": [0.0, 0.0]},
+        ],
+        tags=["rag", "retrieval", "bm25"],
+    ),
+    E(
+        "rag-rrf",
+        "Reciprocal rank fusion",
+        "generative_ai",
+        "intermediate",
+        "Fuse two ranked lists of ids with reciprocal rank fusion: each list contributes "
+        "1 / (60 + rank) with rank starting at 1. Return ids sorted by descending fused score, "
+        "ties broken by id ascending. Include every id that appears in either list.",
+        "def solve(first, second):\n    # return fused ids\n    pass\n",
+        "def solve(first, second):\n    scores = {}\n    for ranking in (first, second):\n        for rank, doc_id in enumerate(ranking, start=1):\n            scores[doc_id] = scores.get(doc_id, 0.0) + 1.0 / (60 + rank)\n    return sorted(scores, key=lambda doc_id: (-scores[doc_id], doc_id))\n",
+        "RRF combines rankings without needing comparable scores, which is exactly the problem when "
+        "fusing BM25 with cosine similarity. Each retriever votes by rank.",
+        "O((n + m) log(n + m)) for the sort.",
+        "Mention why rank fusion is more robust than adding raw scores with an arbitrary weight.",
+        cases=[
+            {"args": [["a", "b"], ["b", "a"]], "expected": ["a", "b"]},
+            {"args": [["a"], ["b", "c"]], "expected": ["a", "b", "c"]},
+            {"args": [["x"], []], "expected": ["x"]},
+            {"args": [[], []], "expected": []},
+        ],
+        tags=["rag", "retrieval", "hybrid search"],
+    ),
+    E(
+        "genai-json-output",
+        "Parse a JSON answer from an LLM",
+        "generative_ai",
+        "intermediate",
+        "An LLM response may wrap JSON in prose or a code fence. Extract the first '{' to the last "
+        "'}' and parse it. Return the parsed object. If there are no braces, return "
+        "{\"error\": \"no_json\"}. If the braces contain invalid JSON, return "
+        "{\"error\": \"invalid_json\"}.",
+        "def solve(response):\n    # return the parsed object or an error object\n    pass\n",
+        "import json\n\ndef solve(response):\n    start = response.find('{')\n    end = response.rfind('}')\n    if start == -1 or end == -1 or end < start:\n        return {'error': 'no_json'}\n    try:\n        return json.loads(response[start:end + 1])\n    except json.JSONDecodeError:\n        return {'error': 'invalid_json'}\n",
+        "Models often add prose around JSON. Extracting the outermost braces and validating is more reliable than trusting the model to be clean, and returning a structured error keeps the pipeline honest.",
+        "O(length of the response).",
+        "Mention that schema validation should follow parsing: valid JSON is not necessarily the shape you asked for.",
+        cases=[
+            {"args": ["Sure: {\"answer\": 42}"], "expected": {"answer": 42}},
+            {"args": ["no json here"], "expected": {"error": "no_json"}},
+            {"args": ["{\"answer\": }"], "expected": {"error": "invalid_json"}},
+            {"args": ["```json\n{\"a\": [1, 2]}\n```"], "expected": {"a": [1, 2]}},
+        ],
+        tags=["genai", "structured output", "parsing"],
+    ),
+    E(
+        "genai-pii-redact",
+        "Redact PII before logging",
+        "generative_ai",
+        "intermediate",
+        "Replace every email address with '[EMAIL]' and every phone number with '[PHONE]'. A phone "
+        "has at least 10 digits and may contain '+', spaces and dashes. Shorter digit runs (ids, "
+        "dates) stay unchanged. Return the redacted text.",
+        "def solve(text):\n    # return redacted text\n    pass\n",
+        r"import re" + "\n\n" + r"EMAIL = re.compile(r'[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}')" + "\n" + r"PHONE = re.compile(r'(?<![\w])(?:\+?\d[\d\s-]{8,}\d)(?![\w])')" + "\n\n" + r"def solve(text):" + "\n" + r"    text = EMAIL.sub('[EMAIL]', text)" + "\n" + r"    def phone(match):" + "\n" + r"        digits = re.sub(r'\D', '', match.group(0))" + "\n" + r"        return '[PHONE]' if len(digits) >= 10 else match.group(0)" + "\n" + r"    return PHONE.sub(phone, text)" + "\n",
+        "Redaction belongs before text reaches logs, memory or another model. The digit-count check prevents an over-broad phone regex from destroying dates and ids.",
+        "O(length of text).",
+        "Say that regex redaction is best-effort: names and addresses need a classifier or a dedicated PII service, and you should test with real-shaped samples.",
+        cases=[
+            {"args": ["Mail a@b.com or call +91 98765 43210"],
+             "expected": "Mail [EMAIL] or call [PHONE]"},
+            {"args": ["id 12345 on 2026-12-07"], "expected": "id 12345 on 2026-12-07"},
+            {"args": ["a.b@c.co.in"], "expected": "[EMAIL]"},
+            {"args": ["nothing here"], "expected": "nothing here"},
+        ],
+        tags=["genai", "privacy", "logging"],
+    ),
+    E(
+        "genai-memory-trim",
+        "Trim conversation memory",
+        "generative_ai",
+        "intermediate",
+        "Given `messages` (each {'role': ..., 'content': ...}) and a word budget `max_words`, keep "
+        "all leading system messages, then keep the most recent non-system messages that fit as whole "
+        "messages. Drop the oldest first. Preserve the original order. Return the kept messages.",
+        "def solve(messages, max_words):\n    # return the trimmed list\n    pass\n",
+        "def solve(messages, max_words):\n    system = [m for m in messages if m['role'] == 'system']\n    rest = [m for m in messages if m['role'] != 'system']\n    kept = []\n    used = 0\n    for message in reversed(rest):\n        words = len(message['content'].split())\n        if used + words > max_words:\n            break\n        kept.append(message)\n        used += words\n    return system + list(reversed(kept))\n",
+        "A context window is a budget. Keeping the system instructions and the newest turns is a simple policy; summarising older turns is the alternative when the oldest context still matters.",
+        "O(number of messages).",
+        "Mention that the policy is a product decision: dropping the oldest turn can lose a constraint the user stated earlier, so summaries or pinned facts help.",
+        cases=[
+            {"args": [[{"role": "system", "content": "Be brief"},
+                       {"role": "user", "content": "one two"},
+                       {"role": "assistant", "content": "three"},
+                       {"role": "user", "content": "four five"}], 3],
+             "expected": [{"role": "system", "content": "Be brief"},
+                          {"role": "assistant", "content": "three"},
+                          {"role": "user", "content": "four five"}]},
+            {"args": [[{"role": "user", "content": "a b"}, {"role": "user", "content": "c"}], 1],
+             "expected": [{"role": "user", "content": "c"}]},
+            {"args": [[{"role": "system", "content": "s"}], 0],
+             "expected": [{"role": "system", "content": "s"}]},
+        ],
+        tags=["genai", "memory", "context"],
+    ),
+    E(
+        "dl-softmax",
+        "Numerically stable softmax",
+        "generative_ai",
+        "beginner",
+        "Return the softmax of a list of floats, rounded to 6 decimals. Subtract the maximum "
+        "logit before exponentiating so large values do not overflow. An empty list returns [].",
+        "def solve(values):\n    # return the probability list\n    pass\n",
+        "import math\n\ndef solve(values):\n    if not values:\n        return []\n    top = max(values)\n    exps = [math.exp(v - top) for v in values]\n    total = sum(exps)\n    return [round(e / total, 6) for e in exps]\n",
+        "Softmax turns logits into a distribution. The max subtraction is mathematically neutral and prevents overflow; forgetting it is the classic bug with large logits.",
+        "O(n).",
+        "Mention that cross-entropy is usually computed from logits directly (log-sum-exp) rather than from the softmax output, for the same stability reason.",
+        cases=[
+            {"args": [[1, 1]], "expected": [0.5, 0.5]},
+            {"args": [[0, 1]], "expected": [0.268941, 0.731059]},
+            {"args": [[1000, 1000]], "expected": [0.5, 0.5]},
+            {"args": [[]], "expected": []},
+        ],
+        tags=["deep learning", "math", "classification"],
+    ),
+    E(
+        "dl-cross-entropy",
+        "Cross-entropy from logits",
+        "generative_ai",
+        "intermediate",
+        "Given `logits` and the correct class `target` (0-based index), return the cross-entropy "
+        "-log(softmax(logits)[target]) rounded to 6 decimals. Compute it stably with log-sum-exp.",
+        "def solve(logits, target):\n    # return the loss\n    pass\n",
+        "import math\n\ndef solve(logits, target):\n    top = max(logits)\n    log_sum_exp = top + math.log(sum(math.exp(v - top) for v in logits))\n    return round(log_sum_exp - logits[target], 6)\n",
+        "The loss is -logit[target] + log(sum(exp(logits))). Using log-sum-exp avoids the underflow you get by taking the log of a softmax that already rounded to zero.",
+        "O(n).",
+        "Connect it to why frameworks expose `cross_entropy` over logits: it is the same maths with better numerical behaviour.",
+        cases=[
+            {"args": [[2, 0], 0], "expected": 0.126928},
+            {"args": [[0, 0], 1], "expected": 0.693147},
+            {"args": [[1, 1, 1], 2], "expected": 1.098612},
+        ],
+        tags=["deep learning", "loss", "classification"],
+    ),
+    E(
+        "dl-mlp-forward",
+        "One-hidden-layer MLP forward pass",
+        "generative_ai",
+        "intermediate",
+        "Given `x`, `w1` (one weight list per hidden neuron), `b1`, `w2` and `b2`, compute "
+        "hidden = ReLU(w1 @ x + b1) and output = w2 @ hidden + b2. Return the output list rounded "
+        "to 6 decimals.",
+        "def solve(x, w1, b1, w2, b2):\n    # return the output vector\n    pass\n",
+        "def solve(x, w1, b1, w2, b2):\n    hidden = [max(0.0, sum(w * v for w, v in zip(weights, x)) + bias) for weights, bias in zip(w1, b1)]\n    return [round(sum(w * h for w, h in zip(weights, hidden)) + bias, 6) for weights, bias in zip(w2, b2)]\n",
+        "Each layer is a matrix-vector product plus bias, with a non-linearity between them. Without ReLU the two layers would collapse into one linear map.",
+        "O(hidden * input + output * hidden).",
+        "Mention that this is the inference pass; training also stores activations for backpropagation.",
+        cases=[
+            {"args": [[1, 2], [[1, 0], [0, 1]], [0, 0], [[1, 1]], [0]], "expected": [3.0]},
+            {"args": [[1, 1], [[1, 0]], [0], [[2]], [1]], "expected": [3.0]},
+            {"args": [[1, 1], [[-1, -1]], [0], [[2]], [0]], "expected": [0.0]},
+        ],
+        tags=["deep learning", "neural networks", "forward pass"],
+    ),
+    E(
+        "nlp-tfidf",
+        "TF-IDF from scratch",
+        "nlp",
+        "intermediate",
+        "Given a `corpus` of documents, tokenise each on lowercase alphanumeric runs. For each "
+        "document compute tf = count / number of tokens and idf = ln((1 + N) / (1 + df)) + 1. Return "
+        "one dict per document mapping term to round(tf * idf, 6).",
+        "def solve(corpus):\n    # return one term-weight dict per document\n    pass\n",
+        "import math\nimport re\nfrom collections import Counter\n\ndef solve(corpus):\n    tokenised = [re.findall(r'[a-z0-9]+', d.lower()) for d in corpus]\n    n = len(tokenised)\n    df = Counter()\n    for doc in tokenised:\n        for term in set(doc):\n            df[term] += 1\n    out = []\n    for doc in tokenised:\n        counts = Counter(doc)\n        total = len(doc) or 1\n        vector = {}\n        for term, count in counts.items():\n            idf = math.log((1 + n) / (1 + df[term])) + 1\n            vector[term] = round((count / total) * idf, 6)\n        out.append(dict(sorted(vector.items())))\n    return out\n",
+        "TF-IDF rewards terms that are frequent in a document but rare in the corpus. Smoothing (+1) keeps idf finite for unseen or universal terms.",
+        "O(total tokens + vocabulary).",
+        "Mention that it is a lexical baseline: it cannot match synonyms, which is exactly the gap embeddings fill.",
+        cases=[
+            {"args": [["a b a", "b c"]],
+             "expected": [{"a": 0.936977, "b": 0.333333},
+                          {"b": 0.5, "c": 0.702733}]},
+            {"args": [[]], "expected": []},
+            {"args": [["Hello, world!", "world"]],
+             "expected": [{"hello": 0.702733, "world": 0.5}, {"world": 1.0}]},
+        ],
+        tags=["nlp", "text representation", "tf-idf"],
+    ),
+    E(
+        "nlp-bigram-prob",
+        "Add-k smoothed bigram probability",
+        "nlp",
+        "intermediate",
+        "Given `corpus` (a list of token lists), `prev` and `word`, return the add-1 smoothed "
+        "probability P(word | prev) rounded to 6 decimals. Vocabulary is every unique token in the "
+        "corpus; unseen pairs still get smoothing.",
+        "def solve(corpus, prev, word):\n    # return the smoothed probability\n    pass\n",
+        "from collections import Counter\n\ndef solve(corpus, prev, word):\n    vocab = {token for doc in corpus for token in doc}\n    bigrams = Counter()\n    prev_counts = Counter()\n    for doc in corpus:\n        for left, right in zip(doc, doc[1:]):\n            bigrams[(left, right)] += 1\n            prev_counts[left] += 1\n    return round((bigrams[(prev, word)] + 1) / (prev_counts[prev] + len(vocab)), 6)\n",
+        "Smoothing assigns some probability to unseen pairs so the model never returns zero. The denominator uses the vocabulary size, which is why V matters.",
+        "O(total tokens).",
+        "Mention the trade-off: more smoothing lowers the probability of observed pairs; k is tuned on held-out data and evaluated with perplexity.",
+        cases=[
+            {"args": [[["a", "b"], ["a", "c"]], "a", "b"], "expected": 0.4},
+            {"args": [[["a", "b"], ["a", "c"]], "a", "z"], "expected": 0.2},
+            {"args": [[["a", "b"], ["a", "c"]], "x", "a"], "expected": 0.333333},
+        ],
+        tags=["nlp", "language models", "smoothing"],
+    ),
+    E(
+        "nlp-edit-distance",
+        "Levenshtein edit distance",
+        "nlp",
+        "intermediate",
+        "Return the minimum number of single-character insertions, deletions or substitutions needed "
+        "to turn `a` into `b`.",
+        "def solve(a, b):\n    # return the edit distance\n    pass\n",
+        "def solve(a, b):\n    previous = list(range(len(b) + 1))\n    for i, ca in enumerate(a, start=1):\n        current = [i]\n        for j, cb in enumerate(b, start=1):\n            cost = 0 if ca == cb else 1\n            current.append(min(previous[j] + 1, current[j - 1] + 1, previous[j - 1] + cost))\n        previous = current\n    return previous[-1]\n",
+        "The DP state is the distance between prefixes. Each cell takes the cheapest of delete, "
+        "insert or substitute. Keeping only two rows reduces memory to O(len(b)).",
+        "O(len(a) * len(b)) time, O(len(b)) space.",
+        "Mention the use in spell correction, fuzzy matching and diffing, and that the cost model can be weighted.",
+        cases=[
+            {"args": ["kitten", "sitting"], "expected": 3},
+            {"args": ["", "abc"], "expected": 3},
+            {"args": ["abc", "abc"], "expected": 0},
+            {"args": ["flaw", "lawn"], "expected": 2},
+        ],
+        tags=["nlp", "dynamic programming", "strings"],
+    ),
 ]
 
 

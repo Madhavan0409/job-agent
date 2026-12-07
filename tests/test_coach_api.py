@@ -22,13 +22,14 @@ def test_content_syncs_after_an_upgrade(session):
     from sqlalchemy import func, select
 
     from app.coach.content import TOPICS
-    from app.coach.models import CurriculumTopic
+    from app.coach.models import CodingExercise, CurriculumTopic
     from app.coach.routes import _ensure_content
     from app.coach.seed import seed_all
 
     seed_all(session)
     session.flush()
     session.delete(session.scalar(select(CurriculumTopic)))
+    session.delete(session.scalar(select(CodingExercise)))
     session.flush()
     _ensure_content(session)
     assert session.scalar(select(func.count(CurriculumTopic.id))) == len(TOPICS)
