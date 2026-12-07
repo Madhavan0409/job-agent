@@ -38,7 +38,7 @@ This agent takes the opposite position:
 | **Score** | Deterministic, explainable score with hard eligibility blockers. Optional local LLM enriches extraction — it never overrides a blocker. |
 | **Prepare** | Tailored resume (PDF + DOCX + HTML), cover letter (PDF + DOCX), application package Markdown, and a structured answer sheet. |
 | **Decide** | Per-domain policy. Default is `manual_only`. Auto-submit needs score ≥ 85, verified listing, eligible candidate, known truthful answers, enabled live mode, and an explicitly authorised domain. |
-| **Track** | Ten tables, a status machine, approval queue, audit log, daily Markdown report, optional SMTP summary. |
+| **Track** | Ten tracking tables (plus fifteen coach tables), a status machine, approval queue, audit log, daily Markdown report, optional SMTP summary. |
 | **Hand off** | Pre-filled search links for platforms that forbid automation; a package and checklist for the rest. |
 
 ### Recruitment intelligence (free-form search)
@@ -76,6 +76,52 @@ feed results on the same build.*
 | ![Applications](docs/screenshots/applications.png) | ![Harness](docs/screenshots/ats-harness.png) |
 
 The screenshots come from the project running locally. Listings marked `(demo)` / `demo` are **synthetic fixtures**, included to exercise scoring and materials. They are not real openings. The live discovery numbers are reported separately below.
+
+---
+
+## Interview Coach
+
+The same app also coaches you for the interviews that follow an application. It
+is a separate module (`app/coach/`) sharing the agent's SQLite database, so a
+job the agent discovered can become a preparation plan without any copy-paste.
+
+![Coach dashboard](docs/screenshots/coach-dashboard.png)
+
+- **102 authored topics** across Python, SQL, data science, machine learning,
+  generative AI, backend and project interviews. Each topic has an explanation,
+  key points, interviewer expectations, common misconceptions, three answer
+  levels (simple / interview-ready / advanced) and follow-ups.
+- **Answer scoring** on a fixed rubric — technical 35%, conceptual 20%,
+  practical 20%, clarity 15%, structure 10% — with hard caps so keyword-stuffed
+  or very short answers cannot score well. Every score lists what you covered,
+  what was missing and the model answer.
+- **Runnable practice**: 19 Python/SQL exercises executed in a child process
+  (20 s timeout, in-memory SQLite for SQL, blocked system imports), with edge
+  cases, complexity, an improved solution and a spoken narrative.
+- **Mock interviews** in 12 formats, plus a 15-question timed mock test.
+  Weak answers open weak-topic rows and schedule spaced revision (SM-2).
+- **Company research** classified `VERIFIED` / `REPORTED` / `PREDICTED`, each
+  with a source URL or an explicit "no source" label. Predicted questions come
+  from the job description and are never presented as company-endorsed.
+- **Job plans** are created only when an application is `interview_scheduled`.
+  A discovered job is not treated as an interview.
+- **Daily plan** of 3–4 hours (60/45/45/30/30 by default, adjustable) and a
+  14-day activity history stored permanently in `learning_progress`.
+
+| Learn a topic | Interview feedback |
+|---|---|
+| ![Topic](docs/screenshots/coach-learn-topic.png) | ![Feedback](docs/screenshots/coach-interview.png) |
+
+| Coding practice | Company evidence |
+|---|---|
+| ![Practice](docs/screenshots/coach-practice.png) | ![Company](docs/screenshots/coach-company.png) |
+
+Open <http://127.0.0.1:8077/coach> after `python -m app.cli serve`. Content is
+seeded on first request. Full details: **[docs/COACH.md](docs/COACH.md)**.
+
+The screenshots above were taken from a **throwaway demo database**
+(`scripts/coach_demo.py`), so "Acme Analytics" is fictional; the scores are real
+output from the rubric.
 
 ---
 
@@ -246,6 +292,7 @@ job-agent/
 ├─ app/
 │  ├─ api/                 FastAPI app, routes, Jinja templates, CSS/JS
 │  ├─ apply/               per-domain policy, Playwright form adapter, runner
+│  ├─ coach/               interview coach: 15 tables, rubric, runner, plans
 │  ├─ db/                  SQLAlchemy models, 10 tables, migrations, sessions
 │  ├─ discovery/           feeds, JSON-LD import, verification, manual links
 │  ├─ domain/              profile, scoring, matching, text, optional Ollama
@@ -318,6 +365,7 @@ The current profile deliberately has **no phone number and no expected CTC**. Th
 - **Verification is best-effort.** A feed can be stale, a page can change after verification, or a listing can be fake. Always check before applying.
 - **The LLM is optional and small.** `qwen2.5:3b` helps with extraction on an 8 GB machine; it is not trusted for eligibility or truthfulness.
 - **No email inbox integration.** Recruiter replies and interview invites are tracked manually in the dashboard.
+- **The coach's coding runner is best-effort isolation**, not a hardened sandbox, and its rubric is heuristic: it rewards structure and specificity but can misread a good answer that avoids the expected vocabulary. Company questions are labelled by evidence; only `VERIFIED` ones come from the company.
 - **Windows-first scripts.** The Python app is cross-platform; Task Scheduler and PowerShell helpers are Windows-specific.
 
 ## Roadmap
@@ -333,6 +381,7 @@ The current profile deliberately has **no phone number and no expected CTC**. Th
 
 - [Architecture](docs/ARCHITECTURE.md)
 - [User guide](docs/USER_GUIDE.md)
+- [Interview coach](docs/COACH.md)
 - [Security and privacy](docs/SECURITY.md)
 - [Scheduling](docs/SCHEDULING.md)
 - [Recruitment-intelligence plan and audit](docs/recruitment-plan.md)

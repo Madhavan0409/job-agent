@@ -11,6 +11,7 @@ from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from app.api.routes import router
+from app.coach.routes import router as coach_router
 from app.config import get_settings
 from app.db.base import init_db, session_scope
 from app.discovery.service import sync_sources
@@ -18,6 +19,7 @@ from app.discovery.service import sync_sources
 log = logging.getLogger(__name__)
 
 STATIC_DIR = Path(__file__).parent / "static"
+COACH_STATIC_DIR = Path(__file__).parent.parent / "coach" / "static"
 LOCAL_HOSTS = {"127.0.0.1", "::1", "localhost", "testclient"}
 
 
@@ -35,6 +37,7 @@ async def lifespan(app: FastAPI):
 def create_app() -> FastAPI:
     app = FastAPI(title="Job Application Agent", version="1.0.0", lifespan=lifespan, docs_url=None, redoc_url=None)
     app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
+    app.mount("/coach-static", StaticFiles(directory=str(COACH_STATIC_DIR)), name="coach-static")
 
     @app.middleware("http")
     async def local_only(request: Request, call_next):
@@ -52,6 +55,7 @@ def create_app() -> FastAPI:
         return await call_next(request)
 
     app.include_router(router)
+    app.include_router(coach_router)
     return app
 
 

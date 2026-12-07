@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+{% block title %}Quick revision · Coach{% endblock %}
+{% block head %}<link rel="stylesheet" href="/coach-static/coach.css">{% endblock %}
+{% block content %}
+{% set coach_page = 'quick' %}
+{% include "partials/coach_nav.html" %}
+
+<section class="coach-hero">
+  <div>
+    <h1>Quick revision</h1>
+    <p>One screen per topic: the summary, the key points, and every question with its three answer levels
+      collapsed. Use it before an interview or in the last 20 minutes of the day.</p>
+  </div>
+  <div class="hero-actions">
+    <form method="get" action="/coach/quick" class="inline-form">
+      <select name="track">
+        <option value="">All tracks</option>
+        {% for key, label in TRACKS.items() %}
+        <option value="{{ key }}" {{ 'selected' if track == key }}>{{ label }}</option>
+        {% endfor %}
+      </select>
+      <button class="btn small primary" type="submit">Filter</button>
+    </form>
+  </div>
+</section>
+
+<div class="stack">
+  {% for topic in topics %}
+  <div class="card">
+    <div class="row between">
+      <div>
+        <span class="pill">{{ topic.track|track_label }}</span>
+        <span class="pill">{{ topic.level }}</span>
+        <h3 style="margin:8px 0 4px">{{ topic.title }}</h3>
+        <div class="muted small">{{ topic.summary }}</div>
+      </div>
+      <a class="btn small" href="/coach/learn/{{ topic.slug }}">Full topic</a>
+    </div>
+
+    {% if topic.key_points %}
+    <div class="chips" style="margin-top:10px">
+      {% for point in topic.key_points[:4] %}<span class="chip">{{ point }}</span>{% endfor %}
+    </div>
+    {% endif %}
+
+    {% set questions = by_topic.get(topic.id, []) %}
+    {% if questions %}
+    <div style="margin-top:12px">
+      {% for question in questions %}
+      <details style="border-top:1px solid var(--line); padding:8px 0">
+        <summary style="cursor:pointer; font-weight:600">{{ question.prompt }}</summary>
+        <div class="answer-levels" style="margin-top:10px">
+          <div class="level simple"><h4>Simple</h4><p>{{ question.simple_answer }}</p></div>
+          <div class="level interview"><h4>Interview-ready</h4><p>{{ question.interview_answer }}</p></div>
+          <div class="level advanced"><h4>Advanced</h4><p>{{ question.advanced_answer }}</p></div>
+        </div>
+        {% if question.followups %}
+        <div class="callout" style="margin-top:8px">Follow-up: {{ question.followups[0] }}</div>
+        {% endif %}
+      </details>
+      {% endfor %}
+    </div>
+    {% else %}
+    <div class="muted small" style="margin-top:8px">No question authored for this topic.</div>
+    {% endif %}
+  </div>
+  {% endfor %}
+</div>
+{% endblock %}

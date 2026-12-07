@@ -1,0 +1,88 @@
+{% extends "base.html" %}
+{% block title %}Explain my mistakes · Interview Coach{% endblock %}
+{% block head %}<link rel="stylesheet" href="/coach-static/coach.css">{% endblock %}
+{% block content %}
+{% set coach_page = 'mistakes' %}
+{% include "partials/coach_nav.html" %}
+
+<section class="coach-hero">
+  <div>
+    <h1>Explain my mistake</h1>
+    <p>Every answer below scored under 60%. Each card shows what was missing, what was wrong, the correction,
+      and the next question an interviewer would ask. Pick one and re-answer it aloud.</p>
+  </div>
+</section>
+
+<div class="split">
+  <div class="stack">
+    {% if mistakes %}
+      {% for item in mistakes %}
+      <div class="card">
+        <div class="row between" style="align-items:flex-start">
+          <div>
+            <h3 style="margin:0 0 4px">{{ item.prompt }}</h3>
+            <div class="muted small">{{ item.format|replace('_', ' ')|title }} · {{ item.when|short_dt }}</div>
+          </div>
+          <div class="score-ring {{ item.score|score_class }}" style="width:64px;height:64px;font-size:18px;border-width:5px">
+            {{ item.score|round|int }}
+          </div>
+        </div>
+
+        {% if item.missing %}
+        <h3 style="margin-top:12px">Missing points</h3>
+        <ul>{% for point in item.missing %}<li>{{ point }}</li>{% endfor %}</ul>
+        {% endif %}
+        {% if item.incorrect %}
+        <h3>Incorrect or unsupported</h3>
+        <ul>{% for point in item.incorrect %}<li>{{ point }}</li>{% endfor %}</ul>
+        {% endif %}
+        {% if item.corrections %}
+        <h3>The correction</h3>
+        <ul>{% for point in item.corrections %}<li>{{ point }}</li>{% endfor %}</ul>
+        {% endif %}
+
+        <div class="callout" style="margin-top:10px">
+          Re-answer this question from memory, then compare with the three-level model answer on its topic page.
+        </div>
+      </div>
+      {% endfor %}
+    {% else %}
+    <div class="card"><div class="empty">No answers under 60% recorded yet. That is either good news or no evidence — run a mock to find out.</div></div>
+    {% endif %}
+  </div>
+
+  <div class="stack">
+    <div class="card">
+      <h3>Patterns to watch</h3>
+      {% if weak %}
+      <div class="topic-list">
+        {% for row in weak %}
+        <a class="topic-row" href="/coach/learn/{{ row.topic.slug }}">
+          <div>
+            <div class="title">{{ row.topic.title }}</div>
+            <div class="muted small">{{ row.mistakes|length }} recorded mistake(s)</div>
+          </div>
+          <div class="meta"><span class="pill bad">weak</span></div>
+        </a>
+        {% endfor %}
+      </div>
+      {% else %}
+      <div class="empty">No recurring mistake patterns yet.</div>
+      {% endif %}
+    </div>
+    <div class="card">
+      <h3>The rubric used</h3>
+      <ul class="muted small" style="margin:0; padding-left:18px">
+        <li>Technical correctness — 35%</li>
+        <li>Conceptual understanding — 20%</li>
+        <li>Practical knowledge — 20%</li>
+        <li>Clarity — 15%</li>
+        <li>Structure and completeness — 10%</li>
+      </ul>
+      <p class="muted small" style="margin-top:8px">
+        Answers under 15 words, or keyword lists without a mechanism, are capped regardless of wording.
+      </p>
+    </div>
+  </div>
+</div>
+{% endblock %}

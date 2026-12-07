@@ -249,7 +249,34 @@ powershell -ExecutionPolicy Bypass -File .\scripts\install_schedule.ps1 -Remove
 
 The task runs as you, needs the PC awake, and catches up after sleep (“start when available”). See `docs/SCHEDULING.md`.
 
-## 12. Troubleshooting
+## 12. Interview coach
+
+Open **Interview Coach** in the top navigation, or <http://127.0.0.1:8077/coach>.
+Content is seeded on the first visit; nothing else is required.
+
+1. **Dashboard** — the suggested next action is derived from overdue revisions,
+   the weakest topic and the least-covered track. Start there each day.
+2. **Learn** — read a topic, then write the answer yourself and submit it. The
+   feedback lists what you covered, what was missing, and the model answer in
+   three levels. "Mark studied" records the session and queues the topic for
+   revision.
+3. **Practice** — pick an exercise, run it, read the failing case, then read the
+   complexity and interview narrative.
+4. **Interview** — choose a format and a question count. Answer one question at
+   a time; finish early if you want. The final page shows the score, the
+   dimension breakdown and the transcript.
+5. **Company** — paste a company name and, if you have them, its website and
+   the job description. Everything without a source is labelled `PREDICTED`.
+   Paste a candidate report to add `REPORTED` questions; they are never shown as
+   official.
+6. **Job plans** — after the agent records an application as
+   `interview_scheduled`, press **Sync plans**. The plan lists the interview
+   date, the missing skills and the priority topics.
+
+If a plan is missing, the application is probably still in another status: the
+coach deliberately does not treat a discovered job as an interview.
+
+## 13. Troubleshooting
 
 **No high matches.** Normal with global remote feeds. Open **Manual search links**, import specific job URLs, or widen role families/synonyms carefully. Do not lower the threshold just to hit 25.
 
@@ -267,13 +294,15 @@ The task runs as you, needs the PC awake, and catches up after sleep (“start w
 
 **Database reset.** Stop the dashboard, move `%LOCALAPPDATA%\job-agent\job-agent.db` aside, then run `python -m app.cli init-db`. Generated documents remain on disk.
 
-## 13. Maintenance
+## 14. Maintenance
 
 ```powershell
-python -m pytest -q                  # full suite, ~40 s
+python -m pytest -q                  # full suite, ~2 min
 python -m app.cli status             # counts + last run
 python -m app.cli report             # latest daily report
 python -m app.cli reset-demo         # remove only demo/harness rows
+python -m app.coach.cli stats        # coach progress as JSON
+python -m app.coach.cli sync         # rebuild job preparation plans
 ```
 
 Back up `%LOCALAPPDATA%\job-agent\job-agent.db` and `documents\` if you care about the history. They are intentionally outside the repo and outside OneDrive.

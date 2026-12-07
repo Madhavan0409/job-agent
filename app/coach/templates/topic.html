@@ -1,0 +1,240 @@
+{% extends "base.html" %}
+{% block title %}{{ topic.title }} · Coach{% endblock %}
+{% block head %}<link rel="stylesheet" href="/coach-static/coach.css">{% endblock %}
+{% block content %}
+{% set coach_page = 'learn' %}
+{% include "partials/coach_nav.html" %}
+
+<section class="coach-hero">
+  <div>
+    <span class="pill accent">{{ topic.track|track_label }}</span>
+    <span class="pill">{{ topic.level }}</span>
+    <h1 style="margin-top:8px">{{ topic.title }}</h1>
+    <p>{{ topic.summary }}</p>
+  </div>
+  <div class="hero-actions">
+    {% if score %}
+    <div class="score-ring {{ score.score|score_class }}">{{ score.score|round|int }}</div>
+    {% endif %}
+    <form method="post" action="/coach/learn/{{ topic.slug }}/complete">
+      <button class="btn primary" type="submit">Mark studied ({{ topic.est_minutes }} min)</button>
+    </form>
+  </div>
+</section>
+
+<div class="split">
+  <div class="stack">
+    <div class="card">
+      <h2>Explanation</h2>
+      <p style="white-space:pre-wrap">{{ topic.explanation }}</p>
+      <div class="grid two" style="margin-top:16px">
+        <div>
+          <h3>Key points</h3>
+          <ul>{% for point in topic.key_points %}<li>{{ point }}</li>{% endfor %}</ul>
+        </div>
+        <div>
+          <h3>What the interviewer expects</h3>
+          <ul>{% for point in topic.expectations %}<li>{{ point }}</li>{% endfor %}</ul>
+        </div>
+        <div>
+          <h3>Common misconceptions</h3>
+          <ul>{% for point in topic.misconceptions %}<li>{{ point }}</li>{% endfor %}</ul>
+        </div>
+        <div>
+          <h3>Where it appears in real work</h3>
+          <ul>{% for point in topic.real_world %}<li>{{ point }}</li>{% endfor %}</ul>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" id="questions">
+      <h2>Interview questions</h2>
+      {% if questions %}
+      <div class="inline-form" style="margin-bottom:12px">
+        {% for item in questions %}
+        <a class="btn small {{ 'primary' if selected and item.id == selected.id }}"
+           href="/coach/learn/{{ topic.slug }}?q={{ item.id }}#answer">
+          {{ loop.index }}. {{ item.difficulty }}
+        </a>
+        {% endfor %}
+      </div>
+
+      {% if selected %}
+      <div class="qa">
+        <div class="prompt">{{ selected.prompt }}</div>
+        <div class="muted small">
+          {{ selected.kind|replace('_', ' ') }} · interviewer goal: {{ selected.interviewer_goal }}
+        </div>
+
+        <div class="answer-levels" style="margin-top:14px">
+          <div class="level simple">
+            <h4>Simple answer</h4>
+            <p>{{ selected.simple_answer }}</p>
+          </div>
+          <div class="level interview">
+            <h4>Interview-ready answer</h4>
+            <p>{{ selected.interview_answer }}</p>
+          </div>
+          <div class="level advanced">
+            <h4>Advanced answer</h4>
+            <p>{{ selected.advanced_answer }}</p>
+          </div>
+        </div>
+
+        <div class="grid two" style="margin-top:14px">
+          <div>
+            <h3>Keywords the interviewer listens for</h3>
+            <div class="chips">
+              {% for word in selected.keywords %}<span class="chip">{{ word }}</span>{% endfor %}
+            </div>
+            {% if selected.must_mention %}
+            <h3 style="margin-top:12px">Must mention</h3>
+            <div class="chips">
+              {% for word in selected.must_mention %}<span class="chip good">{{ word }}</span>{% endfor %}
+            </div>
+            {% endif %}
+          </div>
+          <div>
+            <h3>Common wrong answers</h3>
+            <ul>{% for item in selected.common_wrong %}<li>{{ item }}</li>{% endfor %}</ul>
+            {% if selected.avoid %}
+            <h3 style="margin-top:12px">Avoid</h3>
+            <ul>{% for item in selected.avoid %}<li>{{ item }}</li>{% endfor %}</ul>
+            {% endif %}
+          </div>
+        </div>
+
+        {% if selected.example %}
+        <div class="callout" style="margin-top:12px"><strong>Example:</strong> {{ selected.example }}</div>
+        {% endif %}
+
+        {% if selected.followups %}
+        <h3 style="margin-top:14px">Likely follow-ups</h3>
+        <ul>{% for item in selected.followups %}<li>{{ item }}</li>{% endfor %}</ul>
+        {% endif %}
+      </div>
+      {% endif %}
+      {% else %}
+      <div class="empty">No authored question for this topic yet.</div>
+      {% endif %}
+    </div>
+
+    <div class="card" id="answer">
+      <h2>Answer it yourself first</h2>
+      <p class="subtle">Write or paste your spoken answer. You get the three-level model answer and a rubric-based
+        evaluation afterwards, so the practice is retrieval — not reading.</p>
+      <form method="post" action="/coach/learn/{{ topic.slug }}/answer">
+        <input type="hidden" name="question_id" value="{{ selected.id if selected else 0 }}">
+        <textarea class="answer-box" name="answer" id="topic-answer" placeholder="Your answer...">{{ submitted_answer }}</textarea>
+        <div class="row between" style="margin-top:10px">
+          <span class="muted small" data-counter-for="topic-answer">0 characters</span>
+          <button class="btn primary" type="submit">Evaluate my answer</button>
+        </div>
+      </form>
+
+      {% if evaluation %}
+      <div style="margin-top:18px">
+        <div class="row" style="align-items:flex-start; gap:18px">
+          <div class="score-ring {{ evaluation.score|score_class }}">{{ evaluation.score|round|int }}</div>
+          <div style="flex:1">
+            <h3 style="margin:0 0 8px">Feedback <span class="muted small">({{ evaluation.evaluator }})</span></h3>
+            <div class="dims">
+              {% for key, value in evaluation.dimensions.items() %}
+              <div class="dim">
+                <span>{{ key|title }}</span>
+                <div class="bar {{ value|score_class }}"><span style="width: {{ value }}%"></span></div>
+                <span class="value">{{ value|round|int }}</span>
+              </div>
+              {% endfor %}
+            </div>
+          </div>
+        </div>
+
+        {% if evaluation.correct_points %}
+        <h3 style="margin-top:14px">What you got right</h3>
+        <ul>{% for item in evaluation.correct_points %}<li>{{ item }}</li>{% endfor %}</ul>
+        {% endif %}
+        {% if evaluation.missing_points %}
+        <h3>What was missing</h3>
+        <ul>{% for item in evaluation.missing_points %}<li>{{ item }}</li>{% endfor %}</ul>
+        {% endif %}
+        {% if evaluation.incorrect_points %}
+        <h3>Incorrect or unsupported</h3>
+        <ul>{% for item in evaluation.incorrect_points %}<li>{{ item }}</li>{% endfor %}</ul>
+        {% endif %}
+        {% if evaluation.corrections %}
+        <h3>How to improve</h3>
+        <ul>{% for item in evaluation.corrections %}<li>{{ item }}</li>{% endfor %}</ul>
+        {% endif %}
+        {% if evaluation.notes %}
+        <div class="callout warn" style="margin-top:10px">
+          {% for note in evaluation.notes %}<div>{{ note }}</div>{% endfor %}
+        </div>
+        {% endif %}
+        <div class="callout" style="margin-top:10px">
+          <strong>Next question the interviewer would ask:</strong> {{ evaluation.followup }}
+        </div>
+      </div>
+      {% endif %}
+    </div>
+
+    <div class="row between">
+      {% if prev_topic %}<a class="btn" href="/coach/learn/{{ prev_topic.slug }}">← {{ prev_topic.title }}</a>{% else %}<span></span>{% endif %}
+      {% if next_topic %}<a class="btn" href="/coach/learn/{{ next_topic.slug }}">{{ next_topic.title }} →</a>{% endif %}
+    </div>
+  </div>
+
+  <div class="stack">
+    <div class="card">
+      <h3>Your history on this topic</h3>
+      {% if score %}
+      <p class="muted small">Score {{ score.score|round(1) }}% · {{ score.attempts }} attempt(s) ·
+        confidence {{ (score.confidence * 100)|round|int }}%</p>
+      {% else %}
+      <p class="muted small">No scored attempt yet. The first answer sets your baseline.</p>
+      {% endif %}
+      {% if attempts %}
+      <table class="table">
+        <thead><tr><th>Score</th><th>When</th></tr></thead>
+        <tbody>
+          {% for attempt in attempts %}
+          <tr>
+            <td><span class="score {{ attempt.get('evaluation', {}).get('score', 0)|score_class }}">{{ attempt.get('evaluation', {}).get('score', 0)|round|int }}%</span></td>
+            <td class="muted small">{{ attempt.get('when', '') }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% endif %}
+    </div>
+
+    {% if exercises %}
+    <div class="card">
+      <h3>Practise the same track</h3>
+      <div class="topic-list">
+        {% for exercise in exercises %}
+        <a class="topic-row" href="/coach/practice/{{ exercise.slug }}">
+          <div>
+            <div class="title">{{ exercise.title }}</div>
+            <div class="muted small">{{ exercise.difficulty }} · {{ exercise.est_minutes }} min</div>
+          </div>
+          <div class="meta"><span class="pill">{{ exercise.harness }}</span></div>
+        </a>
+        {% endfor %}
+      </div>
+    </div>
+    {% endif %}
+
+    <div class="card">
+      <h3>Study method</h3>
+      <ol class="muted small" style="padding-left:18px; margin:0">
+        <li>Read the explanation once.</li>
+        <li>Close the page and say the interview-ready answer aloud.</li>
+        <li>Compare with the simple and advanced levels.</li>
+        <li>Write your answer here and read the feedback.</li>
+        <li>Come back tomorrow: this topic is now in the revision queue.</li>
+      </ol>
+    </div>
+  </div>
+</div>
+{% endblock %}

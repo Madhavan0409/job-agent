@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{% block title %}Job Agent{% endblock %}</title>
 <link rel="stylesheet" href="/static/style.css">
+{% block head %}{% endblock %}
 </head>
 <body>
 <header class="topbar">
@@ -17,6 +18,7 @@
     <a href="/runs" class="{{ 'active' if active == 'runs' }}">Runs</a>
     <a href="/import" class="{{ 'active' if active == 'import' }}">Import URL</a>
     <a href="/activity" class="{{ 'active' if active == 'activity' }}">Activity</a>
+    <a href="/coach" class="{{ 'active' if active == 'coach' }}">Interview Coach</a>
   </nav>
   <span class="spacer"></span>
   <span class="mode {{ 'live' if live_enabled }}">{{ 'LIVE' if live_enabled else 'DRY RUN' }}</span>
