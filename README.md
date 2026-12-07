@@ -38,7 +38,7 @@ This agent takes the opposite position:
 | **Score** | Deterministic, explainable score with hard eligibility blockers. Optional local LLM enriches extraction — it never overrides a blocker. |
 | **Prepare** | Tailored resume (PDF + DOCX + HTML), cover letter (PDF + DOCX), application package Markdown, and a structured answer sheet. |
 | **Decide** | Per-domain policy. Default is `manual_only`. Auto-submit needs score ≥ 85, verified listing, eligible candidate, known truthful answers, enabled live mode, and an explicitly authorised domain. |
-| **Track** | Ten tracking tables (plus fifteen coach tables), a status machine, approval queue, audit log, daily Markdown report, optional SMTP summary. |
+| **Track** | Ten tracking tables (plus sixteen coach tables), a status machine, approval queue, audit log, daily Markdown report, optional SMTP summary. |
 | **Hand off** | Pre-filled search links for platforms that forbid automation; a package and checklist for the rest. |
 
 ### Recruitment intelligence (free-form search)
@@ -87,15 +87,21 @@ job the agent discovered can become a preparation plan without any copy-paste.
 
 ![Coach dashboard](docs/screenshots/coach-dashboard.png)
 
-- **102 authored topics** across Python, SQL, data science, machine learning,
-  generative AI, backend and project interviews. Each topic has an explanation,
+- **383 authored topics across 24 tracks** (languages, CS fundamentals,
+  frontend, mobile, data, ML, deep learning, NLP, computer vision, GenAI,
+  agents, data engineering, cloud/DevOps, security, system design, testing,
+  behavioural/HR). Each topic has an explanation,
   key points, interviewer expectations, common misconceptions, three answer
   levels (simple / interview-ready / advanced) and follow-ups.
+- **3,495 questions**: 48 hand-written bank questions plus nine grounded
+  study variants per topic (define, checklist, misconception, scenario,
+  expectation, failure modes, compare, debug, prerequisite link), each with
+  three answer levels, must-mention points and follow-ups.
 - **Answer scoring** on a fixed rubric — technical 35%, conceptual 20%,
   practical 20%, clarity 15%, structure 10% — with hard caps so keyword-stuffed
   or very short answers cannot score well. Every score lists what you covered,
   what was missing and the model answer.
-- **Runnable practice**: 19 Python/SQL exercises executed in a child process
+- **Runnable practice**: 23 Python/SQL exercises executed in a child process
   (20 s timeout, in-memory SQLite for SQL, blocked system imports), with edge
   cases, complexity, an improved solution and a spoken narrative.
 - **Mock interviews** in 12 formats, plus a 15-question timed mock test.
@@ -331,8 +337,8 @@ job-agent/
 ├─ app/
 │  ├─ api/                 FastAPI app, routes, Jinja templates, CSS/JS
 │  ├─ apply/               per-domain policy, Playwright form adapter, runner
-│  ├─ coach/               interview coach: 15 tables, rubric, runner, plans
-│  ├─ db/                  SQLAlchemy models, 25 tables (10 agent + 15 coach), migrations
+│  ├─ coach/               interview coach: 16 tables, rubric, runner, plans
+│  ├─ db/                  SQLAlchemy models, 26 tables (10 agent + 16 coach), migrations
 │  ├─ discovery/           feeds, JSON-LD import, verification, manual links
 │  ├─ domain/              profile, scoring, matching, text, optional Ollama
 │  ├─ materials/           resume/cover templates, DOCX/PDF, answers, truthfulness

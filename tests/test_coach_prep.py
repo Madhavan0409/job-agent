@@ -5,7 +5,7 @@ from __future__ import annotations
 from sqlalchemy import select
 
 from app.coach.models import CompanyQuestion, CompanyResearch
-from app.coach.prep import build_role_prep, latest_plan, role_skills
+from app.coach.prep import build_role_prep, latest_plan, manual_question_links, role_skills
 from app.coach.seed import seed_all
 
 
@@ -89,11 +89,11 @@ def test_no_verified_claims_when_fetching_is_disabled(session):
 
 def test_uncovered_skill_is_reported_as_a_gap(session):
     seed_all(session)
-    plan = build_role_prep(session, "Acme", "Airflow Developer", max_questions=4)
-    assert "Airflow" in plan.skills
-    assert "Airflow" in plan.gaps
+    plan = build_role_prep(session, "Acme", "Chatbot Developer", max_questions=4)
+    assert "Chatbot development" in plan.skills
+    assert "Chatbot development" in plan.gaps
     # Gaps are never silently filled with invented curriculum.
-    assert all("airflow" not in concept["title"].lower() for concept in plan.concepts)
+    assert all("chatbot" not in concept["title"].lower() for concept in plan.concepts)
 
 
 def test_repeating_the_same_prep_does_not_duplicate_questions(session):
@@ -103,6 +103,14 @@ def test_repeating_the_same_prep_does_not_duplicate_questions(session):
     second = build_role_prep(session, "Google", "AI Developer", max_questions=8)
     assert len(_questions(session, second)) == first_count
     assert second.created_questions == 0
+
+
+def test_manual_question_links_are_search_only():
+    links = manual_question_links("Google", "AI Developer")
+    names = {link["name"] for link in links}
+    assert {"Reddit", "Glassdoor", "LeetCode Discuss", "Blind", "LinkedIn"} <= names
+    assert all(link["url"].startswith("https://") for link in links)
+    assert all("Google" in link["url"] for link in links)
 
 
 def test_latest_plan_is_returned_for_display(session):

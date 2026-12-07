@@ -141,8 +141,18 @@ def _profile(session: Session) -> LearningProfile:
 
 
 def _ensure_content(session: Session) -> None:
-    """First run in a fresh database: make the curriculum available."""
-    if not session.scalar(select(func.count(CurriculumTopic.id))):
+    """Keep the curriculum in sync with the code, including after upgrades.
+
+    Seeding is an idempotent upsert, but running it on every request would be
+    wasteful, so it only runs when the stored topic or question count differs
+    from the shipped content (for example after this release added tracks).
+    Use ``python -m app.coach.cli seed`` after editing existing content.
+    """
+    from app.coach.content import QUESTIONS, TOPICS
+
+    topic_count = session.scalar(select(func.count(CurriculumTopic.id))) or 0
+    question_count = session.scalar(select(func.count(QuestionBankItem.id))) or 0
+    if topic_count != len(TOPICS) or question_count != len(QUESTIONS):
         seed_all(session)
     session.commit()
 
@@ -855,6 +865,9 @@ def company_detail(slug: str, request: Request, session: Session = Depends(get_s
         questions=questions,
         counts=company_tools.evidence_counts(questions),
         plan=plan,
+        question_links=prep_tools.manual_question_links(
+            research.company, plan.role if plan else ""
+        ),
     )
     return render(request, "company_detail.html", ctx)
 

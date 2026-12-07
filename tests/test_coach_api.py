@@ -13,9 +13,25 @@ def test_dashboard_renders_and_seeds_content(client):
 
     health = client.get("/coach/api/health").json()
     assert health["status"] == "ok"
-    assert health["topics"] >= 83
-    assert health["questions"] >= 36
-    assert health["exercises"] >= 16
+    assert health["topics"] >= 380
+    assert health["questions"] >= 3000
+    assert health["exercises"] >= 20
+
+
+def test_content_syncs_after_an_upgrade(session):
+    from sqlalchemy import func, select
+
+    from app.coach.content import TOPICS
+    from app.coach.models import CurriculumTopic
+    from app.coach.routes import _ensure_content
+    from app.coach.seed import seed_all
+
+    seed_all(session)
+    session.flush()
+    session.delete(session.scalar(select(CurriculumTopic)))
+    session.flush()
+    _ensure_content(session)
+    assert session.scalar(select(func.count(CurriculumTopic.id))) == len(TOPICS)
 
 
 def test_learn_pages_render(client):

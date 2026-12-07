@@ -2,6 +2,10 @@
 
 Keeping content in Python modules makes it reviewable in Git, typed by
 construction, and impossible to silently mutate at runtime.
+
+Authored modules contribute topics and hand-written questions. Extended
+packs contribute topics only; nine grounded question variants per topic are
+generated from the authored fields by ``generated.py``.
 """
 
 from __future__ import annotations
@@ -12,14 +16,16 @@ from app.coach.content import (
     backend,
     coding,
     data_science,
+    extended,
     generative_ai,
     machine_learning,
     projects,
     python,
     sql,
 )
+from app.coach.content.generated import build_generated_questions
 
-TRACK_MODULES = {
+AUTHORED_MODULES = {
     "python": python,
     "sql": sql,
     "data_science": data_science,
@@ -29,13 +35,19 @@ TRACK_MODULES = {
     "projects": projects,
 }
 
+TRACK_MODULES: dict[str, Any] = dict(AUTHORED_MODULES)
+TRACK_MODULES.update(extended.TRACK_MODULES)
+
 TOPICS: list[dict[str, Any]] = []
 for _module in TRACK_MODULES.values():
     TOPICS.extend(_module.TOPICS)
 
-QUESTIONS: list[dict[str, Any]] = []
-for _module in TRACK_MODULES.values():
-    QUESTIONS.extend(_module.QUESTIONS)
+AUTHORED_QUESTIONS: list[dict[str, Any]] = []
+for _module in AUTHORED_MODULES.values():
+    AUTHORED_QUESTIONS.extend(_module.QUESTIONS)
+
+GENERATED_QUESTIONS: list[dict[str, Any]] = build_generated_questions(TOPICS)
+QUESTIONS: list[dict[str, Any]] = [*AUTHORED_QUESTIONS, *GENERATED_QUESTIONS]
 
 EXERCISES: list[dict[str, Any]] = coding.EXERCISES
 
@@ -66,6 +78,10 @@ def validate() -> list[str]:
                 problems.append(f"question {question['slug']} is missing {level}")
         if not question.get("must_mention"):
             problems.append(f"question {question['slug']} has no must_mention keywords")
+        if not question.get("followups"):
+            problems.append(f"question {question['slug']} has no follow-ups")
+        if len(question.get("simple_answer", "")) >= len(question.get("interview_answer", "")):
+            problems.append(f"question {question['slug']} has identical answer levels")
 
     for topic in TOPICS:
         if not topic.get("summary") or not topic.get("explanation"):
@@ -74,6 +90,34 @@ def validate() -> list[str]:
             problems.append(f"topic {topic['slug']} has an invalid level")
         if topic.get("track") not in TRACK_MODULES:
             problems.append(f"topic {topic['slug']} has an invalid track")
+
+    # The prerequisite graph must be closed and acyclic.
+    by_slug = {topic["slug"]: topic for topic in TOPICS}
+    for topic in TOPICS:
+        for prereq in topic.get("prerequisites") or []:
+            if prereq not in by_slug:
+                problems.append(f"topic {topic['slug']} requires unknown {prereq}")
+
+    visiting: set[str] = set()
+    visited: set[str] = set()
+
+    def visit(slug: str) -> bool:
+        if slug in visiting:
+            return False
+        if slug in visited:
+            return True
+        visiting.add(slug)
+        for prereq in by_slug[slug].get("prerequisites") or []:
+            if prereq in by_slug and not visit(prereq):
+                return False
+        visiting.remove(slug)
+        visited.add(slug)
+        return True
+
+    for slug in by_slug:
+        if not visit(slug):
+            problems.append(f"prerequisite cycle involving {slug}")
+            break
 
     for exercise in EXERCISES:
         if not exercise.get("starter_code") or not exercise.get("solution_code"):
@@ -86,4 +130,12 @@ def validate() -> list[str]:
     return problems
 
 
-__all__ = ["TOPICS", "QUESTIONS", "EXERCISES", "TRACK_MODULES", "validate"]
+__all__ = [
+    "TOPICS",
+    "QUESTIONS",
+    "EXERCISES",
+    "TRACK_MODULES",
+    "AUTHORED_MODULES",
+    "GENERATED_QUESTIONS",
+    "validate",
+]

@@ -105,7 +105,7 @@ def _upsert_questions(session: Session) -> tuple[int, int]:
             "example": item.get("example", ""),
             "followups": item.get("followups", []),
             "answer_structure": item.get("answer_structure", "definition-working-example"),
-            "source": "authored",
+            "source": item.get("source", item.get("source_kind", "authored")),
         }
         row = existing.get(item["slug"])
         if row is None:

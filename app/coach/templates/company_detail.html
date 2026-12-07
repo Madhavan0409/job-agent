@@ -150,6 +150,15 @@
       <h2>Add a reported interview experience</h2>
       <p class="subtle">Paste a link or the text. Questions ending in “?” are stored as <span class="pill reported">REPORTED</span>
         with the URL you give. They are never marked official.</p>
+      <p class="muted small">Glassdoor, LeetCode, Blind and LinkedIn require login and forbid automated access,
+        so this app never scrapes them: paste the question text instead. Reddit or public blog URLs are fetched
+        only when robots.txt allows it.</p>
+      {% if question_links %}
+      <p class="small">Open a search yourself, then paste what you find:</p>
+      <div class="chips">
+        {% for link in question_links %}<a class="chip" href="{{ link.url }}" target="_blank" rel="noreferrer noopener">{{ link.name }} ↗</a>{% endfor %}
+      </div>
+      {% endif %}
       <form method="post" action="/coach/company/{{ research.slug }}/reported" class="form-grid">
         <div>
           <label for="source_url">Source URL</label>

@@ -58,6 +58,23 @@ TOPIC_KEYWORDS: dict[str, list[str]] = {
     "generative_ai": ["llm", "rag", "embedding", "vector", "prompt", "langchain", "agent", "hallucination", "chunk", "rerank", "token"],
     "backend": ["fastapi", "api", "rest", "http", "jwt", "pydantic", "deployment", "security"],
     "projects": ["project", "resume", "behavioural", "hr", "salary", "communication"],
+    "java": ["jvm", "java", "spring", "jdbc", "maven", "junit", "generics", "thread"],
+    "javascript": ["javascript", "typescript", "node", "react", "promise", "closure", "event loop", "npm"],
+    "go": ["go", "golang", "goroutine", "channel", "context", "defer"],
+    "systems": ["c++", "c#", "rust", "pointer", "ownership", "borrow", "template", "linq"],
+    "cs_fundamentals": ["complexity", "array", "tree", "graph", "sort", "hash", "recursion", "operating system", "network", "database"],
+    "frontend": ["html", "css", "react", "accessibility", "responsive", "browser", "cors", "xss"],
+    "mobile": ["android", "ios", "kotlin", "swift", "flutter", "react native", "mobile"],
+    "deep_learning": ["neural", "gradient", "backprop", "cnn", "transformer", "attention", "diffusion", "lstm", "gpu"],
+    "nlp": ["nlp", "token", "embedding", "tf-idf", "ner", "translation", "summarisation", "sequence"],
+    "computer_vision": ["image", "convolution", "detection", "segmentation", "ocr", "pose", "video"],
+    "ai_agents": ["agent", "tool", "mcp", "prompt injection", "guardrail", "orchestration", "memory"],
+    "data_engineering": ["etl", "warehouse", "spark", "kafka", "airflow", "dbt", "pipeline", "lineage"],
+    "cloud_devops": ["docker", "kubernetes", "aws", "gcp", "azure", "terraform", "ci/cd", "observability", "linux"],
+    "security": ["owasp", "authentication", "authorisation", "jwt", "oauth", "xss", "csrf", "tls", "crypto"],
+    "system_design": ["design", "scalability", "sharding", "replication", "cap", "queue", "load balancing", "consistency"],
+    "testing": ["test", "mock", "fixture", "coverage", "tdd", "e2e", "property"],
+    "behavioural": ["team", "conflict", "failure", "salary", "strength", "project", "company"],
 }
 
 

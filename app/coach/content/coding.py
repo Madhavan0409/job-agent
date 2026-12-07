@@ -505,6 +505,97 @@ INSERT INTO applications VALUES
         harness="static",
         tags=["fastapi", "pydantic", "validation"],
     ),
+    E(
+        "rag-top-k",
+        "Top-k retrieval by cosine similarity",
+        "generative_ai",
+        "advanced",
+        "Given a `query` vector, a list of `[doc_id, vector]` documents and an integer `k`, return the "
+        "ids of the top k documents by cosine similarity (highest first). Break ties by doc_id ascending. "
+        "Zero-magnitude vectors have similarity 0.0. If k exceeds the number of documents, return all.",
+        "def solve(query, docs, k):\n    # return a list of doc ids\n    pass\n",
+        "import math\n\ndef solve(query, docs, k):\n    def cos(a, b):\n        dot = sum(x * y for x, y in zip(a, b))\n        na = math.sqrt(sum(x * x for x in a))\n        nb = math.sqrt(sum(y * y for y in b))\n        return dot / (na * nb) if na and nb else 0.0\n    scored = [(cos(query, vec), doc_id) for doc_id, vec in docs]\n    scored.sort(key=lambda item: (-item[0], item[1]))\n    return [doc_id for _, doc_id in scored[:k]]\n",
+        "Score every document once, then sort by score descending and id ascending. The tie-break "
+        "makes retrieval deterministic, which matters when you compare experiments.",
+        "O(n * d) to score plus O(n log n) to sort, where d is the vector dimension.",
+        "Interviewers like candidates who mention that embedding models must match between the query "
+        "and the documents, and that ties need a stable order for reproducible evaluation.",
+        cases=[
+            {"args": [[1, 0], [["a", [1, 0]], ["b", [0, 1]], ["c", [1, 1]]], 2], "expected": ["a", "c"]},
+            {"args": [[1, 0], [["a", [1, 0]], ["b", [0, 1]], ["c", [1, 1]]], 5], "expected": ["a", "c", "b"]},
+            {"args": [[0, 0], [["a", [1, 0]], ["b", [0, 1]], ["c", [1, 1]]], 3], "expected": ["a", "b", "c"]},
+            {"args": [[1, 0], [["z", [1, 0]], ["a", [1, 0]]], 2], "expected": ["a", "z"]},
+        ],
+        tags=["rag", "retrieval", "embeddings"],
+    ),
+    E(
+        "rag-recall-at-k",
+        "Recall@k for a retrieval system",
+        "generative_ai",
+        "intermediate",
+        "Given a list of `relevant` document ids, a `ranked` list returned by a retriever and an integer "
+        "`k`, return recall@k = unique relevant ids in the top k / unique relevant ids, rounded to 4 "
+        "decimals. Return 0.0 when there are no relevant ids.",
+        "def solve(relevant, ranked, k):\n    # return recall at k\n    pass\n",
+        "def solve(relevant, ranked, k):\n    if not relevant:\n        return 0.0\n    rel = set(relevant)\n    found = rel & set(ranked[:k])\n    return round(len(found) / len(rel), 4)\n",
+        "Deduplicate both sides with sets before intersecting. Recall@k measures how much of the "
+        "relevant set made it into the top k, which is the metric that matters when a downstream "
+        "reader can only see k passages.",
+        "O(len(relevant) + k).",
+        "Say clearly that recall@k is a retrieval metric, not a generation metric, and that it is "
+        "computed per query then averaged.",
+        cases=[
+            {"args": [["a", "b"], ["a", "x", "b"], 2], "expected": 0.5},
+            {"args": [["a", "b"], ["a", "x", "b"], 3], "expected": 1.0},
+            {"args": [[], ["a"], 1], "expected": 0.0},
+            {"args": [["a", "a", "b"], ["a", "b"], 1], "expected": 0.5},
+            {"args": [["a"], ["a", "a"], 2], "expected": 1.0},
+        ],
+        tags=["rag", "evaluation", "retrieval"],
+    ),
+    E(
+        "rag-normalize-embeddings",
+        "Normalise embedding vectors",
+        "generative_ai",
+        "intermediate",
+        "Given a list of vectors, return each vector scaled to unit L2 length, with components "
+        "rounded to 6 decimals. A zero vector stays a zero vector.",
+        "def solve(vectors):\n    # return the normalised vectors\n    pass\n",
+        "import math\n\ndef solve(vectors):\n    out = []\n    for vec in vectors:\n        norm = math.sqrt(sum(x * x for x in vec))\n        out.append([round(x / norm, 6) if norm else 0.0 for x in vec])\n    return out\n",
+        "Normalising before cosine similarity makes the dot product equal the cosine, which is "
+        "faster for large indexes. Guard the zero vector: dividing by zero is the classic bug.",
+        "O(n * d) time, O(n * d) output space.",
+        "Mention that many vector databases expect unit vectors and that rounding is only for display "
+        "or test stability, not for the stored values.",
+        cases=[
+            {"args": [[[3, 4]]], "expected": [[0.6, 0.8]]},
+            {"args": [[[0, 0]]], "expected": [[0.0, 0.0]]},
+            {"args": [[[1, 0], [0, 2]]], "expected": [[1.0, 0.0], [0.0, 1.0]]},
+        ],
+        tags=["rag", "embeddings", "vector search"],
+    ),
+    E(
+        "dl-attention-weights",
+        "Scaled dot-product attention weights",
+        "generative_ai",
+        "advanced",
+        "Given one `query` vector and a list of `keys`, return the softmax of "
+        "query·key / sqrt(d) for each key, rounded to 6 decimals, where d is the query dimension. "
+        "Use the numerically stable form (subtract the maximum logit).",
+        "import math\n\ndef solve(query, keys):\n    # return attention weights\n    pass\n",
+        "import math\n\ndef solve(query, keys):\n    d = len(query)\n    logits = [sum(q * k for q, k in zip(query, key)) / math.sqrt(d) for key in keys]\n    top = max(logits)\n    exps = [math.exp(x - top) for x in logits]\n    total = sum(exps)\n    return [round(e / total, 6) for e in exps]\n",
+        "Attention weights are a softmax over query-key scores. Scaling by sqrt(d) keeps the logits "
+        "from growing with dimension, and subtracting the max prevents overflow in exp.",
+        "O(n * d) time for n keys and dimension d.",
+        "Connect it to the transformer: the same computation runs for every query in parallel, and "
+        "masking sets disallowed logits to negative infinity before the softmax.",
+        cases=[
+            {"args": [[2], [[2], [0]]], "expected": [0.982014, 0.017986]},
+            {"args": [[0], [[1], [2]]], "expected": [0.5, 0.5]},
+            {"args": [[1], [[0], [0], [0]]], "expected": [0.333333, 0.333333, 0.333333]},
+        ],
+        tags=["deep learning", "attention", "transformers"],
+    ),
 ]
 
 

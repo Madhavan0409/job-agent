@@ -20,7 +20,7 @@ python -m pytest -q
 ```
 
 ```text
-227 passed, 13 warnings in 189.95s (0:03:09)
+252 passed, 13 warnings in 260.52s (0:04:20)
 ```
 
 The 13 warnings are a `langsmith` deprecation notice from the installed LangChain dependency, not from this project.
@@ -52,15 +52,15 @@ The 13 warnings are a `langsmith` deprecation notice from the installed LangChai
 
 | File | Tests | What is asserted |
 |---|---:|---|
-| `tests/test_coach_content.py` | 13 | 102 topics / 48 questions / 19 exercises validate; every topic has three answer levels; slugs unique; tracks consistent. |
+| `tests/test_coach_content.py` | 32 | 383 topics / 3,495 questions / 23 exercises validate; every topic has three answer levels; slugs unique; tracks consistent; the prerequisite graph is closed and acyclic; generated questions are labelled and grounded in authored topics. |
 | `tests/test_coach_evaluation.py` | 11 | Weights sum to 1.0; strong answer scores ≥ 75; thin answer capped at 25; keyword stuffing capped; negated wrong claims are not penalised; LLM cannot lift a capped score. |
-| `tests/test_coach_coding.py` | 27 | Python, SQL and static harnesses; blocked imports/`eval`/`open`; wrong answers fail; per-case results; in-memory SQL with write statements rejected. |
+| `tests/test_coach_coding.py` | 31 | Python, SQL and static harnesses; blocked imports/`eval`/`open`; wrong answers fail; per-case results; in-memory SQL with write statements rejected; the new retrieval, recall@k, embedding-normalisation and attention exercises pass their reference solutions. |
 | `tests/test_coach_interview.py` | 8 | Start/answer/finalise state machine; scores and dimensions persisted; weak topics and revisions created; no answers accepted after completion. |
 | `tests/test_coach_company.py` | 9 | Private/loopback/file URLs refused; JD-only research yields `PREDICTED` only; reported experiences labelled and sourced; upsert, not duplicate. |
 | `tests/test_coach_integration.py` | 7 | Skill extraction and topic mapping; a discovered job is **not** an interview; `interview_scheduled` creates the plan and revisions; plan progress follows knowledge scores. |
 | `tests/test_coach_progress.py` | 7 | EMA knowledge updates; weak-topic thresholds; SM-2 intervals and lapses; dashboard aggregates and 14-day history. |
 | `tests/test_coach_api.py` | 9 | Every coach page renders; topic answer form returns rubric feedback; coding run returns test results; interview and company flows over HTTP; JSON endpoints; 404s. |
-| `tests/test_coach_prep.py` | 9 | Company+role prep maps AI roles to GenAI concepts; identical concepts for the same role at another company; every generated question is PREDICTED with a non-empty answer; only pasted text becomes REPORTED; no VERIFIED claim without a fetched page; uncovered skills are gaps, not invented lessons; repeating a prep creates no duplicates; the latest plan renders over HTTP. |
+| `tests/test_coach_prep.py` | 10 | Company+role prep maps AI roles to GenAI concepts; identical concepts for the same role at another company; every generated question is PREDICTED with a non-empty answer; only pasted text becomes REPORTED; no VERIFIED claim without a fetched page; uncovered skills are gaps, not invented lessons; repeating a prep creates no duplicates; platform search links are generated without scraping; the latest plan renders over HTTP. |
 
 A running-server check (`python scripts/coach_smoke.py`) requested all 12 coach
 pages plus the topic detail page and received HTTP 200 with HTML for each.

@@ -476,6 +476,23 @@ TRACKS: dict[str, str] = {
     "generative_ai": "Generative AI",
     "backend": "Python Backend",
     "projects": "Project Interviews",
+    "java": "Java",
+    "javascript": "JavaScript / TypeScript",
+    "go": "Go",
+    "systems": "C++ / C# / Rust",
+    "cs_fundamentals": "CS Fundamentals",
+    "frontend": "Frontend",
+    "mobile": "Mobile",
+    "deep_learning": "Deep Learning",
+    "nlp": "NLP",
+    "computer_vision": "Computer Vision",
+    "ai_agents": "AI Agents",
+    "data_engineering": "Data Engineering",
+    "cloud_devops": "Cloud & DevOps",
+    "security": "Security",
+    "system_design": "System Design",
+    "testing": "Testing & Quality",
+    "behavioural": "Behavioural & HR",
 }
 
 INTERVIEW_FORMATS: dict[str, dict[str, Any]] = {

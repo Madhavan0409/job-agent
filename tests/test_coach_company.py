@@ -59,7 +59,8 @@ def test_jd_only_research_creates_predicted_questions(session):
     assert {q.evidence for q in questions} == {"PREDICTED"}
     # A predicted question is grounded in a curriculum topic, not invented.
     assert all(q.source_kind in {"job_description", "technology_stack"} for q in questions)
-    assert all(q.question.endswith("?") for q in questions)
+    assert all(q.question.strip() for q in questions)
+    assert all(q.expected_answer.strip() for q in questions)
 
 
 def test_no_website_and_no_jd_is_unresearched(session):

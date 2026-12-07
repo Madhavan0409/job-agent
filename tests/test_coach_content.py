@@ -39,9 +39,44 @@ def test_all_fifteen_tables_are_registered():
 
 
 def test_curriculum_is_large_enough():
-    assert len(TOPICS) >= 83
-    assert len(QUESTIONS) >= 36
-    assert len(EXERCISES) >= 16
+    assert len(TOPICS) >= 380
+    assert len(QUESTIONS) >= 3000
+    assert len(EXERCISES) >= 20
+
+
+def test_prerequisite_graph_is_closed_and_acyclic():
+    by_slug = {topic["slug"]: topic for topic in TOPICS}
+    for topic in TOPICS:
+        for prereq in topic.get("prerequisites") or []:
+            assert prereq in by_slug, f"{topic['slug']} requires unknown {prereq}"
+
+    visiting: set[str] = set()
+    visited: set[str] = set()
+
+    def visit(slug: str) -> None:
+        assert slug not in visiting, f"cycle at {slug}"
+        if slug in visited:
+            return
+        visiting.add(slug)
+        for prereq in by_slug[slug].get("prerequisites") or []:
+            visit(prereq)
+        visiting.remove(slug)
+        visited.add(slug)
+
+    for slug in by_slug:
+        visit(slug)
+
+
+def test_generated_questions_are_labelled_and_grounded():
+    from app.coach.content import GENERATED_QUESTIONS
+
+    assert GENERATED_QUESTIONS
+    topic_slugs = {topic["slug"] for topic in TOPICS}
+    for question in GENERATED_QUESTIONS:
+        assert question["source_kind"] == "generated_from_topic"
+        assert question["topic"] in topic_slugs
+        # Answers come from authored topic fields, never from a company claim.
+        assert "company says" not in question["interview_answer"].lower()
 
 
 def test_every_track_has_topics_and_questions():

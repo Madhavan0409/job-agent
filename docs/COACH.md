@@ -18,9 +18,9 @@ Ollama model. No paid API, no subscription, no telemetry.
 | Mode | Route | What happens |
 |---|---|---|
 | **Dashboard** | `/coach` | Daily plan, knowledge trend, weak topics, due revisions, upcoming interviews, recent mocks. |
-| **Learn** | `/coach/learn` | 102 authored topics across 7 tracks. Each has an explanation, key points, interviewer expectations, misconceptions, real-work usage, and 3 answer levels. |
+| **Learn** | `/coach/learn` | 383 authored topics across 24 tracks. Each has an explanation, key points, interviewer expectations, misconceptions, real-work usage, and 3 answer levels. |
 | **Revision** | `/coach/revision` | SM-2 style spaced repetition. Grade 0–5 after each recall; the next interval is scheduled from your grade. |
-| **Practice** | `/coach/practice` | 19 runnable coding/SQL exercises with hidden-style tests, complexity notes and an interview narrative. |
+| **Practice** | `/coach/practice` | 23 runnable coding/SQL exercises with hidden-style tests, complexity notes and an interview narrative. |
 | **Interview** | `/coach/interview` | Timed-format mock interviews: one question at a time, scored immediately, finalised with a summary and weak-topic extraction. |
 | **Company** | `/coach/company` | Evidence-classified company research: `VERIFIED`, `REPORTED`, `PREDICTED`, each with a source URL or an explicit "no source" label. |
 | **Weakness** | `/coach/weakness` | Open weak topics with the score that triggered them, sorted by severity. |
@@ -34,19 +34,29 @@ The dashboard chooses a **next action** from your actual state (overdue
 revision, weakest topic, lowest-coverage track) rather than replaying a fixed
 script.
 
+Content is either **authored** (hand-written explanations and bank questions)
+or **generated from authored topics**: nine study angles per topic (explain,
+checklist, misconception, scenario, expectation, failure modes, compare,
+debug, prerequisite link). Generated answers only reuse the topic's own
+summary, explanation, key points, misconceptions and expectations, and they
+are stored with `source = generated_from_topic`. Nothing is scraped from
+question-sharing sites.
+
 ---
 
 ## 2. Architecture
 
 ```text
 app/coach/
-├─ models.py         15 tables (see below), shared with the job-agent SQLite DB
+├─ models.py         16 tables (see below), shared with the job-agent SQLite DB
 ├─ content/
-│  ├─ __init__.py    aggregates tracks and runs validate()
+│  ├─ __init__.py    aggregates tracks, builds generated questions, runs validate()
 │  ├─ python.py      Python topics, questions, exercises
 │  ├─ sql.py         SQL topics, questions, exercises
 │  ├─ data_science.py, machine_learning.py, generative_ai.py,
 │  ├─ backend.py, projects.py
+│  ├─ extended.py    17 extra track packs (languages, CS, AI/ML, data, ops, HR)
+│  └─ generated.py   nine grounded study questions per authored topic
 ├─ seed.py           idempotent upsert of authored content
 ├─ schedule.py       daily block allocation (60/45/45/30/30 by default)
 ├─ progress.py       EMA knowledge, weak topics, SM-2, dashboard aggregates
@@ -175,6 +185,14 @@ The fetcher only follows same-origin public HTML links (max 4 pages, 500 KB,
 and records failures instead of guessing. When nothing can be fetched, the page
 says "evidence unavailable" and shows only the JD-derived predictions.
 
+Platform policy: Glassdoor, LeetCode, Blind and LinkedIn require login and
+forbid automated access, so the coach never scrapes them - paste the question
+text into the reported-experience form instead. Reddit and public blogs can be
+fetched from a URL only when `robots.txt` allows it. The company page also
+generates normal search links for those platforms so you can read them
+yourself. No company question is ever presented as official without a
+company-owned source.
+
 ![Company research](screenshots/coach-company.png)
 
 ### Dynamic role prep (company + role)
@@ -260,8 +278,8 @@ python -m app.cli init-db      # creates the coach tables alongside the agent's
 python -m app.cli serve        # http://127.0.0.1:8077/coach
 ```
 
-Content is seeded lazily on the first coach request (102 topics, 48 questions,
-19 exercises) and is idempotent, so re-running never duplicates rows.
+Content is seeded lazily on the first coach request (383 topics, 3,495 questions,
+23 exercises) and is idempotent, so re-running never duplicates rows.
 
 Optional local model:
 

@@ -154,6 +154,27 @@ def _rank_topics(topics: list[CurriculumTopic], skills: list[str]) -> list[Curri
     return selected
 
 
+def _prereq_order(topics: list[CurriculumTopic]) -> list[CurriculumTopic]:
+    """Topologically order the selected topics by their prerequisite edges."""
+    by_slug = {topic.slug: topic for topic in topics}
+    ordered: list[CurriculumTopic] = []
+    seen: set[str] = set()
+
+    def visit(topic: CurriculumTopic) -> None:
+        if topic.slug in seen:
+            return
+        seen.add(topic.slug)
+        for slug in topic.prerequisites or []:
+            prereq = by_slug.get(slug)
+            if prereq is not None:
+                visit(prereq)
+        ordered.append(topic)
+
+    for topic in topics:
+        visit(topic)
+    return ordered
+
+
 def _profile_projects() -> list[dict[str, Any]]:
     candidate = (get_settings().profile or {}).get("candidate", {}) or {}
     projects = candidate.get("projects") or []
@@ -418,10 +439,12 @@ def build_role_prep(
         )
 
     skills = role_skills(role, jd_text)
-    topics = _rank_topics(skill_tools.topics_for_skills(session, skills), skills)
+    topics = _prereq_order(_rank_topics(skill_tools.topics_for_skills(session, skills), skills))
     if not topics:
         fallback = ["python", "projects"]
-        topics = _rank_topics(skill_tools.topics_for_skills(session, fallback), fallback)
+        topics = _prereq_order(
+            _rank_topics(skill_tools.topics_for_skills(session, fallback), fallback)
+        )
 
     # A gap means no authored topic covers the skill anywhere in the
     # curriculum, not merely that it missed this 12-topic selection.
@@ -490,3 +513,22 @@ def latest_plan(session: Session, research_id: int) -> RolePrepPlan | None:
         .where(RolePrepPlan.company_research_id == research_id)
         .order_by(RolePrepPlan.id.desc())
     )
+
+
+def manual_question_links(company: str, role: str = "") -> list[dict[str, str]]:
+    """Search links for sites the coach must not scrape.
+
+    This is the honest alternative to automated collection: the user reads
+    the public search results themselves and can paste what they find back
+    into the REPORTED form.
+    """
+    from urllib.parse import quote_plus
+
+    query = quote_plus(f"{company} {role} interview questions".strip())
+    return [
+        {"name": "Reddit", "url": f"https://www.reddit.com/search/?q={query}"},
+        {"name": "Glassdoor", "url": f"https://www.glassdoor.co.in/Search/results.htm?keyword={query}"},
+        {"name": "LeetCode Discuss", "url": f"https://leetcode.com/discuss/?query={query}"},
+        {"name": "Blind", "url": f"https://www.teamblind.com/search/{query}"},
+        {"name": "LinkedIn", "url": f"https://www.linkedin.com/search/results/content/?keywords={query}"},
+    ]
