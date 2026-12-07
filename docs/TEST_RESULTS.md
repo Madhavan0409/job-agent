@@ -1,6 +1,7 @@
 # Test results
 
-Measured on 6 December 2026 on the development machine:
+Measured on 7 December 2026 on the development machine, after merging the
+recruitment-intelligence and interview-coach branches:
 
 | | |
 |---|---|
@@ -19,7 +20,7 @@ python -m pytest -q
 ```
 
 ```text
-131 passed, 13 warnings in 134.23s (0:02:14)
+218 passed, 13 warnings in 202.50s (0:03:22)
 ```
 
 The 13 warnings are a `langsmith` deprecation notice from the installed LangChain dependency, not from this project.
@@ -33,6 +34,19 @@ The 13 warnings are a `langsmith` deprecation notice from the installed LangChai
 | `tests/test_materials.py` | 7 | Profile is the only source; invented years/metrics/emails are flagged; clean profile text passes; salary/legal/consent/demographic fields require approval; phone is never invented. |
 | `tests/test_api.py` | 7 | Dashboard renders; `/health` reports LLM and live state; demo seeding then job browsing; job detail and 404; import page; unknown route; stats endpoint. |
 | `tests/test_apply_e2e.py` | 4 | Full Playwright submission to the local harness with confirmation; CAPTCHA pauses instead of bypassing; missing resume is refused; dry-run fills but never submits. |
+
+### Recruitment intelligence (added 7 December 2026)
+
+| File | Tests | What is asserted |
+|---|---:|---|
+| `tests/test_requirements.py` | 16 | Degree, branch, batch, experience, marks, backlog, bond, fee, salary, deadline, work mode, selection steps, documents and required-vs-preferred skill extraction, with evidence and unknown status. |
+| `tests/test_eligibility.py` | 13 | Three verdicts; MCA pursuing vs completed; BCA acceptance; ambiguous criteria become `POTENTIALLY ELIGIBLE — VERIFY`; disclosed hard failures become `NOT ELIGIBLE`; preference mismatches stay notes. |
+| `tests/test_ats.py` | 7 | Greenhouse, Lever, Ashby, SmartRecruiters and Workable URL parsing and board fetch/normalisation. |
+| `tests/test_recruitment_report.py` | 10 | A–F grouping, 23 fields, source-health table, "nothing suitable" messaging and expired-listing exclusion. |
+| `tests/test_scoring_regressions.py` | 16 | MCA status, branch restrictions, non-technical titles, relevant vs generic title tokens, required-vs-preferred skills and preference-driven bands. |
+| `tests/test_search_service.py` | 13 | Request matching, location/remote rules, seniority and off-role rejection, unpaid filtering, dedupe, expiry and end-to-end service behaviour. |
+| `tests/test_search_api.py` | 6 | Search page, JSON API, filters, prepare/approve/save/reject/mark-applied actions and no-submit guarantees. |
+| `tests/test_sources.py` | 6 | Adzuna/Jooble key gating and parsing, adapter registration and employer discovery from listing pages. |
 
 ### Interview coach (added 7 December 2026)
 

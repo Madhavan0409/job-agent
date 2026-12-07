@@ -1,6 +1,6 @@
-# Job Application Agent
+# Job Application Agent + Interview Coach
 
-**A free-first, local AI job-search agent for a Bengaluru fresher.** It discovers public listings every day, rejects the ones that do not fit, scores the rest against a verified profile, drafts a tailored resume and cover letter, and keeps a human in control of every submission.
+**A free-first, local AI job-search and interview-preparation agent for a Bengaluru fresher.** It discovers public listings, rejects the ones that do not fit, scores the rest against a verified profile, drafts a tailored resume and cover letter, keeps a human in control of every submission, and coaches you for the interview afterwards.
 
 Built for **Madhavan C** — BCA graduate, MCA (distance), Generative AI / Python / data projects — and designed to run on a normal Windows laptop with no paid APIs.
 
@@ -125,7 +125,9 @@ output from the rubric.
 
 ---
 
-## Quick start (Windows 11)
+## Start the application
+
+### Windows 11 (one-time setup)
 
 Requirements: Python 3.11+ (tested on 3.14), Git, and about 1 GB of free disk. Playwright Chromium is about 300 MB; everything else is small.
 
@@ -134,12 +136,23 @@ git clone https://github.com/Madhavan0409/job-agent.git
 cd job-agent
 
 powershell -ExecutionPolicy Bypass -File .\scripts\setup_windows.ps1
-powershell -ExecutionPolicy Bypass -File .\scripts\start.ps1 -Open
 ```
 
 `setup_windows.ps1` creates a light `.venv` (reusing already-installed packages), installs the requirements, checks Chromium, generates `.env` with a random secret, and initialises SQLite.
 
-Then open <http://127.0.0.1:8077/>.
+### Start it (every time)
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\start.ps1 -Open
+```
+
+Or, if you prefer the Python command directly:
+
+```powershell
+python -m app.cli serve --port 8077
+```
+
+Leave that terminal open. The dashboard binds to `127.0.0.1` only.
 
 ### Unix / manual
 
@@ -153,18 +166,38 @@ python -m app.cli init-db
 python -m app.cli serve
 ```
 
-### First five minutes
+### What to open
+
+| URL | Page | What it is for |
+|---|---|---|
+| <http://127.0.0.1:8077/> | Dashboard | Daily counts, source health, manual search links, approvals |
+| <http://127.0.0.1:8077/jobs> | Jobs | Browse, filter and open every stored listing |
+| <http://127.0.0.1:8077/search> | **Recruitment search** | Free-form role/city/experience search with A–F eligibility report |
+| <http://127.0.0.1:8077/applications> | Applications | Prepared drafts, status history, approval queue |
+| <http://127.0.0.1:8077/import> | Import URL | Score one public job URL you found yourself |
+| <http://127.0.0.1:8077/coach> | **Interview Coach** | Learn, practice, mock interviews, company research, job plans |
+| <http://127.0.0.1:8077/runs> | Runs | History of discovery and search runs |
+
+### Use it
+
+**1. Daily job pipeline.** Press **Run daily** on the dashboard, or run:
 
 ```powershell
-# 1. Prove the whole workflow against a local, simulated ATS.
-python -m app.cli demo
+powershell -ExecutionPolicy Bypass -File .\scripts\run_daily.ps1
+```
 
-# 2. Or load labelled fixtures and inspect the dashboard.
+It discovers, verifies, scores, prepares drafts and writes a report. It is a dry run by default: no form is opened and nothing is submitted.
+
+**2. Free-form recruitment search.** Open **Search**, leave the defaults or type a request such as `AI Engineer / Bengaluru / Fresher-2 yrs / Internship + Full-time / All / Paid`, then press **Run search**. The result groups jobs A–F, shows the 23 fields per job and the health of every source. Per job you can **Prepare draft**, **Approve**, **Save**, **Reject** or **Mark manually applied**. Preparation never submits.
+
+**3. Interview Coach.** Open **Interview Coach**, then start with **Dashboard → Learn → Practice → Interview**. Content seeds itself on the first visit. Job plans appear only after an application reaches `interview_scheduled`; press **Sync plans** on the Job plans page.
+
+**4. Demo in five minutes** (optional, clearly labelled fixtures):
+
+```powershell
+python -m app.cli demo
 python -m app.cli seed-demo
 python -m app.cli run-daily --no-discover --no-pdf --target 6
-
-# 3. Real dry run: discover, score, prepare, report. Never submits.
-powershell -ExecutionPolicy Bypass -File .\scripts\run_daily.ps1
 ```
 
 ---
@@ -267,7 +300,7 @@ A Playwright end-to-end test drives the local ATS harness at `127.0.0.1`:
 - pauses on a simulated CAPTCHA instead of bypassing it
 - never clicks Submit in dry-run mode
 
-The test suite is **40 passed** — see **[docs/TEST_RESULTS.md](docs/TEST_RESULTS.md)**.
+The combined suite is **218 passed** (127 agent + 91 coach) — see **[docs/TEST_RESULTS.md](docs/TEST_RESULTS.md)**.
 
 ---
 
@@ -293,10 +326,11 @@ job-agent/
 │  ├─ api/                 FastAPI app, routes, Jinja templates, CSS/JS
 │  ├─ apply/               per-domain policy, Playwright form adapter, runner
 │  ├─ coach/               interview coach: 15 tables, rubric, runner, plans
-│  ├─ db/                  SQLAlchemy models, 10 tables, migrations, sessions
+│  ├─ db/                  SQLAlchemy models, 25 tables (10 agent + 15 coach), migrations
 │  ├─ discovery/           feeds, JSON-LD import, verification, manual links
 │  ├─ domain/              profile, scoring, matching, text, optional Ollama
 │  ├─ materials/           resume/cover templates, DOCX/PDF, answers, truthfulness
+│  ├─ recruitment/         free-form search, ATS adapters, employer discovery, A–F report
 │  ├─ tracking/            status machine, approvals, audit log, daily reports
 │  ├─ pipeline.py          daily orchestration
 │  ├─ demo.py              labelled fixtures + local ATS harness
@@ -306,8 +340,8 @@ job-agent/
 │  ├─ preferences.yaml     weights, thresholds, role taxonomy, synonyms
 │  └─ sources.yaml         feeds, manual links, per-domain policy, live flags
 ├─ scripts/                setup, start, daily run, Task Scheduler
-├─ tests/                  scoring, tracking, materials, API, Playwright E2E
-└─ docs/                   architecture, user guide, security, scheduling, results
+├─ tests/                  scoring, tracking, materials, API, recruitment, coach, Playwright E2E
+└─ docs/                   architecture, user guide, coach, security, scheduling, results
 ```
 
 Runtime state lives **outside Git and OneDrive**, in `%LOCALAPPDATA%\job-agent` by default: SQLite DB, generated documents, screenshots, logs, browser profiles.

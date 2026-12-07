@@ -113,6 +113,15 @@ python -m app.cli serve --port 8077
 
 Open <http://127.0.0.1:8077/>.
 
+| URL | Page |
+|---|---|
+| `/` | Dashboard: daily counts, source health, approvals |
+| `/jobs` | Every stored listing |
+| `/search` | Free-form recruitment search with A–F report |
+| `/applications` | Drafts, status, approval queue |
+| `/import` | Import one public job URL |
+| `/coach` | Interview Coach |
+
 The dashboard is local-only. It will refuse requests from other machines unless you set `ALLOW_REMOTE_UI=1`, which is not recommended.
 
 ## 6. Run the day
@@ -249,7 +258,32 @@ powershell -ExecutionPolicy Bypass -File .\scripts\install_schedule.ps1 -Remove
 
 The task runs as you, needs the PC awake, and catches up after sleep (“start when available”). See `docs/SCHEDULING.md`.
 
-## 12. Interview coach
+## 12. Recruitment search
+
+Open **Search** in the top navigation, or <http://127.0.0.1:8077/search>.
+
+1. Set the role, location, experience band, internship/full-time, work mode,
+   minimum salary and freshness. The filters at the top re-group the stored
+   results without another network call.
+2. Press **Run search** to perform a live dry research pass: public feeds,
+   optional Adzuna/Jooble (when keys are set), employer careers pages and ATS
+   boards. It never submits an application.
+3. Read the A–F groups: eligible fresher roles, paid internships, potentially
+   eligible (verify), experience required, upcoming/walk-ins, not eligible.
+   Verdicts are `ELIGIBLE`, `POTENTIALLY ELIGIBLE — VERIFY`, or `NOT ELIGIBLE`,
+   each with reasons.
+4. Use **All 23 fields** on a job for dates, official URL, skills, salary,
+   process, bond/fee and verification level.
+5. Per job, **Prepare draft** writes the resume, cover letter and answers;
+   **Approve** accepts the pending approval; **Mark manually applied** records
+   an application you submitted yourself; **Save** and **Reject** are local
+   bookkeeping.
+
+A blocked source, missing API key or robots.txt refusal appears in **Source
+health** as a failure. The report never claims a source succeeded when it did
+not. Expired and duplicate listings are excluded before the report is built.
+
+## 13. Interview coach
 
 Open **Interview Coach** in the top navigation, or <http://127.0.0.1:8077/coach>.
 Content is seeded on the first visit; nothing else is required.
@@ -276,9 +310,9 @@ Content is seeded on the first visit; nothing else is required.
 If a plan is missing, the application is probably still in another status: the
 coach deliberately does not treat a discovered job as an interview.
 
-## 13. Troubleshooting
+## 14. Troubleshooting
 
-**No high matches.** Normal with global remote feeds. Open **Manual search links**, import specific job URLs, or widen role families/synonyms carefully. Do not lower the threshold just to hit 25.
+**No high matches.** Normal with global remote feeds. Use **Search** with a free-form request, open **Manual search links**, import specific job URLs, or widen role families/synonyms carefully. Do not lower the threshold just to hit 25.
 
 **`ollama unreachable`.** Optional. Start Ollama (`ollama serve`) or ignore it. Deterministic scoring still works.
 
@@ -294,10 +328,10 @@ coach deliberately does not treat a discovered job as an interview.
 
 **Database reset.** Stop the dashboard, move `%LOCALAPPDATA%\job-agent\job-agent.db` aside, then run `python -m app.cli init-db`. Generated documents remain on disk.
 
-## 14. Maintenance
+## 15. Maintenance
 
 ```powershell
-python -m pytest -q                  # full suite, ~2 min
+python -m pytest -q                  # full suite, ~3-4 min
 python -m app.cli status             # counts + last run
 python -m app.cli report             # latest daily report
 python -m app.cli reset-demo         # remove only demo/harness rows

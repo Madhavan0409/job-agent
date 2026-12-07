@@ -64,6 +64,7 @@ The agent is a single Python process with three surfaces: a CLI, a local FastAPI
 | `app/tracking/reports.py` | Daily Markdown report, optional SMTP. |
 | `app/pipeline.py` | Six-step daily run with per-job transactions. |
 | `app/api/*` | Dashboard, JSON endpoints, local-only guard, ATS harness. |
+| `app/recruitment/*` | Free-form request parsing and title expansion, employer/ATS discovery, Greenhouse/Lever/Ashby/SmartRecruiters/Workable adapters, A–F report, search orchestration. Mounted at `/search`. |
 | `app/coach/*` | Additive interview coach: 15 tables in the same database, authored curriculum, rubric scoring, sandboxed exercise runner, evidence-labelled company research, plans built from `discovered_jobs` / `job_applications`. Mounted at `/coach`. |
 | `app/demo.py` | Labelled fixture listings and the local harness job. |
 
@@ -104,6 +105,9 @@ All tables include `created_at`/`updated_at` where useful.
 | `application_logs` | Append-only audit trail: level, event, message, metadata. No credentials. |
 | `recruiter_followups` | Optional follow-up reminders per application. |
 | `agent_runs` | Run type, dry/live, status, stats JSON, report path, error, duration. |
+| `companies` | Employers discovered from real job URLs, careers pages or ATS links; domain, careers URL, ATS type/token, status and last probe. |
+| `search_runs` | Free-form search request, parsed filters, counts, source-health rows and report path. |
+| `coach_*` (15 tables) | Curriculum topics/questions/exercises, study progress, revision queue, mock sessions/answers, weak topics, company evidence, job plans and 14-day history. Additive; existing agent tables are untouched. |
 
 ### Status machine
 
@@ -127,7 +131,10 @@ failed   → prepared / rejected
 
 - `total` 0–100
 - `band`: `high_match` / `approval_required` / `below_threshold`
-- `eligibility`: `eligible` / `needs_review` / `rejected`
+- `eligibility`: `eligible` / `needs_review` / `rejected` (legacy dashboard view)
+- `verdict`: `ELIGIBLE` / `POTENTIALLY ELIGIBLE — VERIFY` / `NOT ELIGIBLE`
+- `eligibility_reasons` and `eligibility_checks`: per-criterion evidence
+- `requirements`: the extracted structured requirements
 - `blockers`: hard reasons
 - `reasons`: positive/negative explanations
 - `matched_skills`, `matched_projects`
