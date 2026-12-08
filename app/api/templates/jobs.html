@@ -2,7 +2,7 @@
 {% block title %}Jobs · Job Agent{% endblock %}
 {% block content %}
 <h1>Discovered jobs</h1>
-<p class="sub">Showing {{ total }} listing(s), highest score first (up to 300 per view). Scores are deterministic; the local model only enriches extraction.</p>
+<p class="sub">Showing {{ (page - 1) * page_size + 1 }}–{{ [page * page_size, total]|min }} of {{ total }} listing(s), highest score first. Scores are deterministic; the local model only enriches extraction.</p>
 
 <form class="filters" method="get" action="/jobs">
   <input type="text" name="q" value="{{ q }}" placeholder="Search title, company, skill…">
@@ -48,4 +48,12 @@
   {% endfor %}
 </table>
 </div>
+
+{% if pages > 1 %}
+<div class="row" style="justify-content:space-between; align-items:center; margin-top:12px">
+  {% if page > 1 %}<a class="btn small" href="/jobs?page={{ page - 1 }}{{ query_suffix }}">← Previous</a>{% else %}<span></span>{% endif %}
+  <span class="muted small">Page {{ page }} of {{ pages }}</span>
+  {% if page < pages %}<a class="btn small" href="/jobs?page={{ page + 1 }}{{ query_suffix }}">Next →</a>{% else %}<span></span>{% endif %}
+</div>
+{% endif %}
 {% endblock %}

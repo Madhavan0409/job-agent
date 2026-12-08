@@ -241,27 +241,35 @@ def jobs(
     q: str = "",
     band: str = "",
     state: str = "active",
+    page: int = 1,
     session: Session = Depends(get_session),
 ):
+    page_size = 100
     profile_row, _ = _active_profile(session)
+    join = (
+        (JobMatchScore.job_id == DiscoveredJob.id)
+        & (JobMatchScore.profile_id == profile_row.id)
+        & (JobMatchScore.score_version == SCORE_VERSION)
+    )
     stmt = (
         select(DiscoveredJob, JobMatchScore)
-        .outerjoin(
-            JobMatchScore,
-            (JobMatchScore.job_id == DiscoveredJob.id)
-            & (JobMatchScore.profile_id == profile_row.id)
-            & (JobMatchScore.score_version == SCORE_VERSION),
-        )
+        .outerjoin(JobMatchScore, join)
         .order_by(JobMatchScore.total_score.desc().nullslast(), DiscoveredJob.first_seen_at.desc())
-        .limit(300)
     )
+    count_stmt = (
+        select(func.count(func.distinct(DiscoveredJob.id)))
+        .select_from(DiscoveredJob)
+        .outerjoin(JobMatchScore, join)
+    )
+
+    conditions = []
     if state == "active":
-        stmt = stmt.where(DiscoveredJob.is_active.is_(True))
+        conditions.append(DiscoveredJob.is_active.is_(True))
     elif state == "expired":
-        stmt = stmt.where(DiscoveredJob.is_active.is_(False))
+        conditions.append(DiscoveredJob.is_active.is_(False))
     if q:
         pattern = f"%{q.lower()}%"
-        stmt = stmt.where(
+        conditions.append(
             or_(
                 func.lower(DiscoveredJob.title).like(pattern),
                 func.lower(DiscoveredJob.company).like(pattern),
@@ -269,16 +277,45 @@ def jobs(
             )
         )
     if band == "high":
-        stmt = stmt.where(JobMatchScore.total_score >= 85)
+        conditions.append(JobMatchScore.total_score >= 85)
     elif band == "approval":
-        stmt = stmt.where(JobMatchScore.total_score >= 70, JobMatchScore.total_score < 85)
+        conditions.append(JobMatchScore.total_score >= 70)
+        conditions.append(JobMatchScore.total_score < 85)
     elif band == "low":
-        stmt = stmt.where(or_(JobMatchScore.total_score < 70, JobMatchScore.id.is_(None)))
+        conditions.append(or_(JobMatchScore.total_score < 70, JobMatchScore.id.is_(None)))
+    for condition in conditions:
+        stmt = stmt.where(condition)
+        count_stmt = count_stmt.where(condition)
 
-    rows = [{"job": job, "score": score} for job, score in session.execute(stmt).all()]
-    return render(request, 
+    total = session.scalar(count_stmt) or 0
+    pages = max(1, (total + page_size - 1) // page_size)
+    page = min(max(page, 1), pages)
+    from urllib.parse import urlencode
+
+    query_suffix = "&" + urlencode({"q": q, "band": band, "state": state})
+    rows = [
+        {"job": job, "score": score}
+        for job, score in session.execute(
+            stmt.offset((page - 1) * page_size).limit(page_size)
+        ).all()
+    ]
+    return render(
+        request,
         "jobs.html",
-        _ctx(session, request, active="jobs", rows=rows, total=len(rows), q=q, band=band, state=state),
+        _ctx(
+            session,
+            request,
+            active="jobs",
+            rows=rows,
+            total=total,
+            q=q,
+            band=band,
+            state=state,
+            page=page,
+            pages=pages,
+            page_size=page_size,
+            query_suffix=query_suffix,
+        ),
     )
 
 
