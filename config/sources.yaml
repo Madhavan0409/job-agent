@@ -10,11 +10,11 @@ sources:
   remotive:
     name: "Remotive"
     kind: "api"
-    enabled: true
+    enabled: false          # robots.txt disallows /api/*; remotive_rss below is allowed
     endpoint: "https://remotive.com/api/remote-jobs"
     params:
       limit: 100
-    notes: "Public API. Remote roles only; location and category filtered locally."
+    notes: "Public API, but robots.txt disallows /api/* from this environment. Kept for reference."
 
   jobicy:
     name: "Jobicy"
@@ -54,9 +54,9 @@ sources:
   remotive_rss:
     name: "Remotive RSS"
     kind: "rss"
-    enabled: false
+    enabled: true
     endpoint: "https://remotive.com/remote-jobs/feed"
-    notes: "Alternative feed; disabled because the JSON API is richer."
+    notes: "The RSS feed is not blocked by robots.txt, unlike the JSON API."
 
   custom_rss:
     name: "Custom company feeds"
@@ -64,11 +64,16 @@ sources:
     enabled: true
     endpoint: ""              # add feeds in the list below
     feeds:
-      - "https://weworkremotely.com/categories/remote-data-science-jobs.rss"
-    notes: "Add any company career-page RSS feed here."
+      - "https://weworkremotely.com/categories/remote-back-end-programming-jobs.rss"
+      - "https://weworkremotely.com/categories/remote-devops-sysadmin-jobs.rss"
+    notes: "Add any company career-page RSS/Atom feed here. Each feed is probed separately and failures are reported per feed."
 
   # India-capable keyword search. Both need a free API key; without one the
   # source is reported as a failure ("credentials missing"), never as success.
+  # Adzuna: create a free app at https://developer.adzuna.com/ then set
+  #         ADZUNA_APP_ID and ADZUNA_APP_KEY in .env
+  # Jooble: request a free key at https://jooble.org/api/about then set
+  #         JOOBLE_API_KEY in .env
   adzuna:
     name: "Adzuna"
     kind: "api"

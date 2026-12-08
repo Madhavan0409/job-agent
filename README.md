@@ -33,7 +33,7 @@ This agent takes the opposite position:
 
 | Stage | Behaviour |
 |---|---|
-| **Discover** | Pulls free public APIs/RSS (Remotive, Jobicy, Himalayas, Arbeitnow, We Work Remotely, custom RSS) plus optional key-gated Adzuna and Jooble searches. Discovers employers from real job URLs, ATS boards and listing-page apply links. Deduplicates by URL, external id and normalised employer/title/location. |
+| **Discover** | Pulls free public APIs/RSS (Remotive RSS, Jobicy, Himalayas, Arbeitnow, We Work Remotely, custom RSS) plus optional key-gated Adzuna and Jooble searches. Discovers employers from real job URLs, ATS boards and listing-page apply links. Deduplicates by URL, external id and normalised employer/title/location. |
 | **Verify** | Deep-checks top candidates: HTTP status, redirects, closed/expired text, schema.org `JobPosting` data, robots.txt-aware import. Feed-only sightings stay `secondary`; ATS boards are `official`; a fetched page is `page_checked`. |
 | **Score** | Deterministic, explainable score with hard eligibility blockers. Optional local LLM enriches extraction — it never overrides a blocker. |
 | **Prepare** | Tailored resume (PDF + DOCX + HTML), cover letter (PDF + DOCX), application package Markdown, and a structured answer sheet. |
@@ -334,7 +334,7 @@ The combined suite is **270 passed** - see **[docs/TEST_RESULTS.md](docs/TEST_RE
 
 ## Discovery sources and platform policy
 
-**Queried automatically** (public, free, no login): Remotive API, Jobicy API, Himalayas API, Arbeitnow API, We Work Remotely RSS, and any custom RSS feeds you add. Remotive may block automated clients through `robots.txt`; the report then records a failure, not an empty success.
+**Queried automatically** (public, free, no login): Remotive RSS, Jobicy API, Himalayas API, Arbeitnow API, We Work Remotely RSS, and any custom RSS feeds you add. The Remotive JSON API is blocked by `robots.txt`, so the RSS feed is used instead; a blocked source is recorded as a failure, not an empty success. Check your own configuration with `python -m app.cli sources --probe`.
 
 **Optional India-capable search**: Adzuna and Jooble adapters support city queries and pagination. They need free API keys (`ADZUNA_APP_ID`/`ADZUNA_APP_KEY`, `JOOBLE_API_KEY`). Without keys the source-health table says “credentials missing”; the run continues.
 

@@ -346,11 +346,16 @@ class RssAdapter(SourceAdapter):
             raise RuntimeError(f"RSS request failed: {self.feed_url}")
         if response.status_code >= 400:
             raise RuntimeError(f"RSS HTTP {response.status_code}: {self.feed_url}")
+        if response.status_code >= 300:
+            raise RuntimeError(
+                f"RSS redirected to an unusable response (HTTP {response.status_code}): {self.feed_url}"
+            )
+        if not response.content.strip():
+            raise RuntimeError(f"RSS returned an empty body: {self.feed_url}")
         try:
             root = ET.fromstring(response.content)
         except ET.ParseError as exc:
-            self.notes.append(f"RSS parse error: {exc}")
-            return []
+            raise RuntimeError(f"RSS parse error ({exc}): {self.feed_url}") from exc
 
         items = root.findall(".//item") or root.findall(".//{http://www.w3.org/2005/Atom}entry")
         jobs: list[RawJob] = []
@@ -434,4 +439,20 @@ def build_adapters(settings: Settings | None = None, http: HttpClient | None = N
         adapters.append(
             RssAdapter(settings, http, feed_url=wwr["endpoint"], key="weworkremotely", name="We Work Remotely")
         )
+
+    # Any other configured RSS source (for example remotive_rss) is generic.
+    handled = {"custom_rss", "weworkremotely", *classes}
+    for key, cfg in (settings.sources.get("sources") or {}).items():
+        if key in handled or not isinstance(cfg, dict):
+            continue
+        if cfg.get("kind") == "rss" and cfg.get("enabled") and cfg.get("endpoint"):
+            adapters.append(
+                RssAdapter(
+                    settings,
+                    http,
+                    feed_url=str(cfg["endpoint"]),
+                    key=key,
+                    name=str(cfg.get("name") or key),
+                )
+            )
     return adapters

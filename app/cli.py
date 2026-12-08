@@ -343,6 +343,59 @@ def cmd_demo(args) -> int:
 # --------------------------------------------------------------------------
 # Parser
 # --------------------------------------------------------------------------
+def cmd_sources(args) -> int:
+    import os
+
+    from app.discovery.base import HttpClient
+    from app.discovery.feeds import build_adapters
+
+    settings = load_settings()
+    rows = []
+    for key, cfg in (settings.sources.get("sources") or {}).items():
+        if not isinstance(cfg, dict):
+            continue
+        row = {
+            "source": key,
+            "enabled": bool(cfg.get("enabled")),
+            "kind": cfg.get("kind", ""),
+            "endpoint": cfg.get("endpoint") or (f"{len(cfg.get('feeds') or [])} feed(s)" if cfg.get("feeds") else ""),
+        }
+        if key == "adzuna" and not os.environ.get("ADZUNA_APP_ID"):
+            row["fix"] = (
+                "Free key: https://developer.adzuna.com/ then set ADZUNA_APP_ID and "
+                "ADZUNA_APP_KEY in .env"
+            )
+        if key == "jooble" and not os.environ.get("JOOBLE_API_KEY"):
+            row["fix"] = (
+                "Free key: https://jooble.org/api/about then set JOOBLE_API_KEY in .env"
+            )
+        if key == "remotive":
+            row["fix"] = "robots.txt blocks /api/*; use remotive_rss (the RSS feed is allowed)"
+        rows.append(row)
+
+    probe = []
+    if args.probe:
+        http = HttpClient(settings)
+        for adapter in build_adapters(settings, http):
+            try:
+                jobs = adapter.fetch()
+                probe.append(
+                    {
+                        "source": adapter.key,
+                        "ok": True,
+                        "retrieved": len(jobs),
+                        "notes": adapter.notes[-2:],
+                    }
+                )
+            except Exception as exc:  # noqa: BLE001 - diagnostics report failures
+                probe.append(
+                    {"source": adapter.key, "ok": False, "error": f"{type(exc).__name__}: {exc}"[:300]}
+                )
+
+    _print({"sources": rows, "probe": probe} if args.probe else {"sources": rows})
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="job-agent", description="Free-first AI job application agent")
     parser.add_argument("--verbose", action="store_true", help="debug logging")
@@ -411,6 +464,9 @@ def build_parser() -> argparse.ArgumentParser:
     search.set_defaults(func=cmd_search)
 
     sub.add_parser("status", help="print pipeline status").set_defaults(func=cmd_status)
+    sources = sub.add_parser("sources", help="show job sources and how to fix failures")
+    sources.add_argument("--probe", action="store_true", help="fetch every enabled source now")
+    sources.set_defaults(func=cmd_sources)
     sub.add_parser("report", help="print the latest daily report").set_defaults(func=cmd_report)
     sub.add_parser("links", help="print manual search links").set_defaults(func=cmd_links)
     return parser

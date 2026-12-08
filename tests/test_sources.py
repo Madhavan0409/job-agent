@@ -113,6 +113,29 @@ def test_build_adapters_includes_key_gated_sources():
     assert "jooble" in keys
 
 
+def test_generic_rss_sources_are_registered():
+    keys = {adapter.key for adapter in build_adapters(get_settings())}
+    assert "remotive_rss" in keys      # enabled RSS source, not the blocked API
+    assert "remotive" not in keys      # API disabled because robots.txt blocks it
+    assert "rss_0" in keys             # custom company feeds are expanded
+
+
+def test_rss_adapter_reports_an_unusable_redirect_as_a_failure():
+    from app.discovery.feeds import RssAdapter
+
+    class RedirectHttp:
+        class Response:
+            status_code = 301
+            content = b""
+
+        def get(self, url):
+            return self.Response()
+
+    adapter = RssAdapter(get_settings(), RedirectHttp(), feed_url="https://example.com/dead.rss")
+    with pytest.raises(RuntimeError, match="redirected"):
+        adapter.fetch()
+
+
 def test_listing_page_discovers_ats_board(session):
     class PageHttp(FakeHttp):
         def __init__(self):

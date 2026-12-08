@@ -20,7 +20,7 @@ python -m pytest -q
 ```
 
 ```text
-291 passed, 13 warnings in 420.61s (0:07:00)
+293 passed, 13 warnings in 825.93s (0:13:45)
 ```
 
 The 13 warnings are a `langsmith` deprecation notice from the installed LangChain dependency, not from this project.
@@ -46,7 +46,7 @@ The 13 warnings are a `langsmith` deprecation notice from the installed LangChai
 | `tests/test_scoring_regressions.py` | 17 | MCA status, branch restrictions, non-technical titles, relevant vs generic title tokens, required-vs-preferred skills, preference-driven bands, the current score version and named sub-scores. |
 | `tests/test_search_service.py` | 13 | Request matching, location/remote rules, seniority and off-role rejection, unpaid filtering, dedupe, expiry and end-to-end service behaviour. |
 | `tests/test_search_api.py` | 6 | Search page, JSON API, filters, prepare/approve/save/reject/mark-applied actions and no-submit guarantees. |
-| `tests/test_sources.py` | 6 | Adzuna/Jooble key gating and parsing, adapter registration and employer discovery from listing pages. |
+| `tests/test_sources.py` | 8 | Adzuna/Jooble key gating and parsing, adapter registration, generic RSS sources registered, employer discovery from listing pages, and unusable RSS redirects reported as failures. |
 
 ### Interview coach (added 7 December 2026)
 

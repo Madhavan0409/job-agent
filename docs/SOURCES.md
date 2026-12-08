@@ -89,7 +89,11 @@ Interview questions are always classified:
 | Arbeitnow API | INTEGRATED (live) |
 | We Work Remotely RSS | INTEGRATED (live) |
 | Custom RSS | INTEGRATED (configured by you) |
-| Remotive API | Blocked by robots.txt in this environment; reported as a failure |
+| Remotive API | Blocked by robots.txt in this environment; the API source is disabled and reported as a failure if enabled |
+| Remotive RSS (`/remote-jobs/feed`) | INTEGRATED (live) — not blocked by robots.txt |
+| Custom company/board RSS feeds | INTEGRATED (live) — each feed is probed separately; failures are reported per feed |
+
+Check your own configuration any time with `python -m app.cli sources --probe`.
 
 ## G. Authorised accounts
 
