@@ -59,6 +59,7 @@ Link-out means the dashboard builds a normal human search URL. The app does not 
 | Adzuna | INTEGRATED (live, with your key) | Free developer key: `ADZUNA_APP_ID`, `ADZUNA_APP_KEY` | India country code and city queries; paginated. 150 listings retrieved for one AI Engineer / Bengaluru search. Free quota is limited (about 25 calls/day), so pages are capped. Commercial use needs their terms. |
 | Jooble | INTEGRATED (live, with your key) | Free key: `JOOBLE_API_KEY` | POST search; paginated. City queries with no results fall back to India-wide once. Free quota is about 100 calls/day. |
 | Brave Search API | NOT INTEGRATED | Key, free tier with limits | Could add India-wide discovery; not enabled until tested. |
+| SearXNG (self-hosted) | NOT INTEGRATED HERE | No key; set `SEARXNG_URL` to your instance | Free metasearch. The adapter is implemented and tested with fixtures; no instance was configured in this environment, so it reports "not configured" rather than claiming a search. |
 | Tavily | NOT INTEGRATED | Key, tiered plans | General web search; not a job source by itself. |
 | Google Programmable Search | NOT INTEGRATED | Key + search engine id, limited free quota | Could target career pages; not enabled until tested. |
 

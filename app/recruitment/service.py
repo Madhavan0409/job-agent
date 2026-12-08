@@ -62,6 +62,8 @@ class SearchOptions:
     probe_careers: bool = True
     include_feeds: bool = True
     include_boards: bool = True
+    include_web: bool = True
+    max_web_queries: int = 4
     prepare: bool = True
     prepare_limit: int = 5
     dry_run: bool = True
@@ -316,6 +318,23 @@ def _prepare_top(
     return outcomes
 
 
+def _notify_strong_matches(shortlist: Shortlist) -> None:
+    """Immediate Telegram alert for eligible fresher roles (deduplicated by URL)."""
+    from app.notifications.telegram import is_configured, notify_new_job
+
+    if not is_configured():
+        return
+    for record in shortlist.grouped.get("A. Eligible fresher roles", []):
+        score = record.score.total_score if record.score else 0.0
+        notify_new_job(
+            record.job.title,
+            record.job.company,
+            record.job.location,
+            record.job.url,
+            score,
+        )
+
+
 def _manual_links(settings: Settings, request: SearchRequest) -> list[dict[str, str]]:
     cfg = settings.sources.get("manual_search") or {}
     if not cfg.get("enabled", True):
@@ -429,6 +448,40 @@ def run_search(
                     record.duplicates += int(not created)
                 record.errors = list(dict.fromkeys(record.errors))
                 health.append(record.as_dict())
+
+        # -- independent web discovery (optional SearXNG) ----------------
+        if options.include_web:
+            from app.recruitment import websearch
+
+            web = websearch.discover(
+                session, request, http, max_queries=options.max_web_queries
+            )
+            web_record = FeedHealth(source="web_search", query=request.role)
+            if not web.configured:
+                web_record.errors.append(
+                    web.errors[0] if web.errors else "SEARXNG_URL is not configured."
+                )
+            else:
+                web_record.success = web.ok
+                web_record.retrieved = web.hits
+                web_record.errors.extend(web.errors)
+                for raw in web.jobs:
+                    ok, _reason = _matches_request(raw, request)
+                    if not ok:
+                        continue
+                    try:
+                        _row, created, _dup = _persist_raw(
+                            session, raw, request, verification_level="official"
+                        )
+                    except Exception as exc:  # noqa: BLE001
+                        session.rollback()
+                        web_record.errors.append(f"upsert: {exc}")
+                        continue
+                    web_record.new += int(created)
+                    web_record.duplicates += int(not created)
+                    all_raw.append(raw)
+            web_record.errors = list(dict.fromkeys(web_record.errors))
+            health.append(web_record.as_dict())
 
         # -- employer discovery ------------------------------------------
         raw_pool = list(all_raw)
@@ -586,6 +639,8 @@ def run_search(
                 "The report lists potentially eligible roles and the reasons others failed."
             )
         shortlist.notes = notes
+
+        _notify_strong_matches(shortlist)
 
         preparation = _prepare_top(
             session, request, settings, options, job_ids=[job.id for job in jobs]

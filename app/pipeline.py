@@ -298,6 +298,9 @@ def run_daily(session: Session, settings: Settings | None = None, options: RunOp
             f"{stats['awaiting_approval']}, manual handoffs: {stats['manual_tasks']})."
         )
         send_email(f"Job agent: {stats['prepared']}/{target} prepared", summary + "\n\n" + (report_path.read_text(encoding="utf-8") if report_path.exists() else ""), settings)
+        from app.notifications.telegram import notify_digest
+
+        notify_digest(summary, day=str(_now().date()))
         return stats
 
     except Exception as exc:  # noqa: BLE001 - always record the failure

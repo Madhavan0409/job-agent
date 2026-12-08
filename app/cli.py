@@ -190,6 +190,7 @@ def cmd_search(args) -> int:
         probe_careers=not args.no_careers,
         include_feeds=not args.offline,
         include_boards=not args.offline,
+        include_web=not args.offline and not args.no_web,
         prepare=not args.no_prepare,
         prepare_limit=args.prepare_limit,
         dry_run=True,
@@ -459,6 +460,7 @@ def build_parser() -> argparse.ArgumentParser:
     search.add_argument("--prepare-limit", type=int, default=5)
     search.add_argument("--no-prepare", action="store_true")
     search.add_argument("--no-careers", action="store_true", help="skip careers-page probing")
+    search.add_argument("--no-web", action="store_true", help="skip the optional SearXNG web discovery")
     search.add_argument("--offline", action="store_true", help="no network; report stored jobs only")
     search.add_argument("--json", action="store_true")
     search.set_defaults(func=cmd_search)

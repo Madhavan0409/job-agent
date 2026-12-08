@@ -7,7 +7,12 @@ The intended default is **07:00 local time**, dry-run, once a day. Nothing is su
 ```powershell
 cd job-agent
 powershell -ExecutionPolicy Bypass -File .\scripts\install_schedule.ps1 -Time 07:00
+# Every 6 hours instead of once a day:
+powershell -ExecutionPolicy Bypass -File .\scripts\install_schedule.ps1 -Time 07:00 -EveryHours 6
 ```
+
+`-EveryHours 6` registers a real repetition (`PT6H` for one day, renewed by the
+daily trigger), verified with `Export-ScheduledTask`. It is not just documented.
 
 What gets registered:
 
@@ -114,6 +119,10 @@ python -m app.cli status
 ## Notifications
 
 Set `SMTP_ENABLED=1` and fill `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM`, `SMTP_TO` in `.env` to receive the daily summary by email. Use an app password. If SMTP fails, the run still completes; the failure is logged.
+
+Telegram is also supported: set `TELEGRAM_BOT_TOKEN` (from @BotFather) and `TELEGRAM_CHAT_ID`. The daily digest is sent at most once per day, and strong new matches are alerted immediately with per-vacancy deduplication.
+
+Independent web discovery is optional and free: run a SearXNG instance with the JSON API enabled and set `SEARXNG_URL`. Without it the `web_search` source reports "not configured" rather than pretending to search.
 
 ## Failure behaviour
 

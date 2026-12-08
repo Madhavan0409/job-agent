@@ -1,7 +1,8 @@
-# Register (or remove) the daily Windows Task Scheduler job.
+# Register (or remove) the Windows Task Scheduler job.
 #
 #   powershell -ExecutionPolicy Bypass -File .\scripts\install_schedule.ps1
 #   powershell -ExecutionPolicy Bypass -File .\scripts\install_schedule.ps1 -Time 08:30
+#   powershell -ExecutionPolicy Bypass -File .\scripts\install_schedule.ps1 -EveryHours 6
 #   powershell -ExecutionPolicy Bypass -File .\scripts\install_schedule.ps1 -Remove
 #
 # Runs as the current user, only while you are logged on. No admin rights
@@ -10,6 +11,7 @@
 
 param(
     [string]$Time = "07:00",
+    [int]$EveryHours = 0,
     [string]$TaskName = "JobAgentDaily",
     [switch]$Remove
 )
@@ -31,6 +33,14 @@ $action = New-ScheduledTaskAction `
     -Execute "powershell.exe" `
     -Argument "-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File `"$runner`""
 $trigger = New-ScheduledTaskTrigger -Daily -At $Time
+if ($EveryHours -gt 0) {
+    # Repeat every N hours for the rest of the day, then the daily trigger
+    # starts it again. This is a real repetition, not just documentation.
+    $repetition = (New-ScheduledTaskTrigger -Once -At $Time `
+        -RepetitionInterval (New-TimeSpan -Hours $EveryHours) `
+        -RepetitionDuration (New-TimeSpan -Days 1)).Repetition
+    $trigger.Repetition = $repetition
+}
 $settings = New-ScheduledTaskSettingsSet `
     -StartWhenAvailable `
     -AllowStartIfOnBatteries `
@@ -39,6 +49,6 @@ $settings = New-ScheduledTaskSettingsSet `
 
 Register-ScheduledTask -TaskName $TaskName -Action $action -Trigger $trigger -Settings $settings -Force | Out-Null
 
-Write-Host "Scheduled '$TaskName' daily at $Time." -ForegroundColor Green
+Write-Host "Scheduled '$TaskName' daily at $Time$(if ($EveryHours -gt 0) { ", repeating every $EveryHours hours" })." -ForegroundColor Green
 Write-Host "It runs in dry-run mode by default: no live submissions."
 Write-Host "Check it: Get-ScheduledTask -TaskName $TaskName | Get-ScheduledTaskInfo"

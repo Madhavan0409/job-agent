@@ -351,6 +351,9 @@ The combined suite is **270 passed** - see **[docs/TEST_RESULTS.md](docs/TEST_RE
 - **Portal registry**: each portal is marked by its best *permitted* access (official API, authorised OAuth, public listings, user export, manual-assisted or not supported). A login page is never treated as an API.
 - **Gmail (read-only)**: connect through Google's own OAuth consent screen with PKCE and the `gmail.readonly` scope. A scan reads only messages matching your query, parses company, role, status, interview date and instructions, and shows them for review. Nothing is saved until you tick the emails and confirm. You can disconnect and revoke at any time. The app never sees your password, never sends or deletes mail and stores the token outside Git in `%LOCALAPPDATA%\job-agent`.
 - Without `GOOGLE_CLIENT_ID` the page says Gmail is not configured; nothing pretends to be connected.
+- **Independent web discovery (optional, free)**: a self-hosted SearXNG instance (`SEARXNG_URL`) turns search results into employer/ATS board discovery. Without it the `web_search` source reports “not configured”; no search is claimed.
+- **Notifications**: existing SMTP email, plus Telegram (`TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`) with per-vacancy deduplication.
+- **Six-hour schedule**: `scripts\install_schedule.ps1 -EveryHours 6` registers a real repeating Windows task (`PT6H` repetition, verified with `Export-ScheduledTask`).
 
 Full source notes: **[docs/SOURCES.md](docs/SOURCES.md)**.
 

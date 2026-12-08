@@ -227,12 +227,14 @@ class AdzunaAdapter(SourceAdapter):
             )
         country = str(cfg.get("country") or "in")
         base = f"https://api.adzuna.com/v1/api/jobs/{country}/search"
+        pages = int(os.environ.get("ADZUNA_PAGES") or cfg.get("pages") or 3)
+        per_page = int(os.environ.get("ADZUNA_RESULTS_PER_PAGE") or cfg.get("results_per_page") or 50)
         jobs: list[RawJob] = []
-        for page in range(1, int(cfg.get("pages") or 3) + 1):
+        for page in range(1, pages + 1):
             params = {
                 "app_id": app_id,
                 "app_key": app_key,
-                "results_per_page": int(cfg.get("results_per_page") or 50),
+                "results_per_page": per_page,
                 "what": self.query,
                 "where": self.location,
                 "max_days_old": max(int(self.freshness_days or 30), 1),
