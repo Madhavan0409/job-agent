@@ -4,6 +4,7 @@
 !.env.example
 google_oauth_token.json
 google_oauth_token.*
+config/profile.local.yaml
 *.db
 *.db-journal
 *.db-wal

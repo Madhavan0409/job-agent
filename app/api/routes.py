@@ -39,7 +39,14 @@ from app.discovery.service import upsert_job
 from app.discovery.url_import import import_from_url
 from app.domain.llm import OllamaClient
 from app.domain.matching import run_matching
-from app.domain.profile import load_profile, sync_profile_to_db
+from app.domain.profile import (
+    effective_profile,
+    load_overrides,
+    load_profile,
+    reset_overrides,
+    save_overrides,
+    sync_profile_to_db,
+)
 from app.domain.scoring import SCORE_VERSION
 from app.domain.text import clean_text
 from app.integrations import gmail as gmail_tools
@@ -1368,3 +1375,175 @@ def gmail_disconnect(session: Session = Depends(get_session)):
     session.commit()
     note = "Access revoked at Google and the local token deleted." if revoked else "Local token deleted."
     return _redirect("/integrations", f"Gmail disconnected. {note}")
+
+
+# --------------------------------------------------------------------------
+# Profile editor (writes gitignored overrides, never the canonical YAML)
+# --------------------------------------------------------------------------
+def _education_year(education: list[dict[str, Any]], key: str) -> str:
+    for row in education:
+        if key in str(row.get("degree", "")).upper():
+            return str(row.get("year") or "")
+    return ""
+
+
+def _profile_values(profile) -> dict[str, Any]:
+    mca_status = "Pursuing"
+    for row in profile.education:
+        degree = str(row.get("degree", "")).upper()
+        if "MCA" in degree or "MASTER" in degree:
+            mca_status = str(row.get("status") or "Pursuing")
+            break
+    candidate = profile.raw.get("candidate") or {}
+    relocate = candidate.get("willing_relocate")
+    if relocate is None:
+        relocate = str(profile.answers.get("willing_to_relocate", "No")).lower().startswith("y")
+    return {
+        "full_name": profile.full_name,
+        "headline": profile.headline,
+        "email": profile.email,
+        "phone": profile.phone,
+        "location": profile.location,
+        "notice_period": str(profile.answers.get("notice_period") or ""),
+        "skills_core": ", ".join(profile.core_skills),
+        "expected_ctc": str(profile.answers.get("expected_ctc") or ""),
+        "current_ctc": str(profile.answers.get("current_ctc") or ""),
+        "bca_year": _education_year(profile.education, "BCA"),
+        "mca_status": mca_status,
+        "mca_year": _education_year(profile.education, "MCA"),
+        "remote": bool(candidate.get("willing_remote", True)),
+        "relocate": bool(relocate),
+    }
+
+
+@router.get("/profile")
+def profile_editor(request: Request, session: Session = Depends(get_session)):
+    import yaml
+
+    profile = load_profile()
+    overrides = load_overrides()
+    return render(
+        request,
+        "profile.html",
+        _ctx(
+            session,
+            request,
+            active="profile",
+            values=_profile_values(profile),
+            overrides=overrides,
+            overrides_text=yaml.safe_dump(overrides, sort_keys=False) if overrides else "",
+            error="",
+        ),
+    )
+
+
+@router.post("/profile")
+def profile_save(
+    request: Request,
+    full_name: str = Form(""),
+    headline: str = Form(""),
+    email: str = Form(""),
+    phone: str = Form(""),
+    location: str = Form(""),
+    notice_period: str = Form(""),
+    skills_core: str = Form(""),
+    expected_ctc: str = Form(""),
+    current_ctc: str = Form(""),
+    bca_year: str = Form(""),
+    mca_status: str = Form("Pursuing"),
+    mca_year: str = Form(""),
+    remote: str = Form(""),
+    relocate: str = Form(""),
+    session: Session = Depends(get_session),
+):
+    import re
+
+    values = {
+        "full_name": full_name.strip(),
+        "headline": headline.strip(),
+        "email": email.strip(),
+        "phone": phone.strip(),
+        "location": location.strip(),
+        "notice_period": notice_period.strip(),
+        "skills_core": skills_core.strip(),
+        "expected_ctc": expected_ctc.strip(),
+        "current_ctc": current_ctc.strip(),
+        "bca_year": bca_year.strip(),
+        "mca_status": mca_status if mca_status in {"Pursuing", "Completed"} else "Pursuing",
+        "mca_year": mca_year.strip(),
+        "remote": bool(remote),
+        "relocate": bool(relocate),
+    }
+    error = ""
+    if not values["full_name"]:
+        error = "A full name is required."
+    elif not re.match(r"^[^@\s]+@[^@\s]+\.[^@\s]+$", values["email"]):
+        error = "Enter a valid email address."
+    if error:
+        return render(
+            request,
+            "profile.html",
+            _ctx(
+                session,
+                request,
+                active="profile",
+                values=values,
+                overrides=load_overrides(),
+                overrides_text="",
+                error=error,
+            ),
+        )
+
+    overrides = load_overrides()
+    candidate = overrides.setdefault("candidate", {})
+    candidate.update(
+        {
+            "full_name": values["full_name"],
+            "headline": values["headline"],
+            "email": values["email"],
+            "phone": values["phone"],
+            "location": values["location"],
+            "willing_remote": values["remote"],
+            "willing_relocate": values["relocate"],
+        }
+    )
+    candidate.setdefault("skills", {})["core"] = [
+        skill.strip() for skill in values["skills_core"].split(",") if skill.strip()
+    ]
+    answers = candidate.setdefault("answers", {})
+    answers["notice_period"] = values["notice_period"]
+    answers["expected_ctc"] = values["expected_ctc"] or None
+    answers["current_ctc"] = values["current_ctc"] or None
+    answers["willing_to_relocate"] = "Yes" if values["relocate"] else "No"
+
+    current = effective_profile()
+    education = [dict(row) for row in (current.get("candidate", {}).get("education") or [])]
+    for row in education:
+        degree = str(row.get("degree", "")).upper()
+        if "BCA" in degree:
+            row["status"] = "Graduated"
+            if values["bca_year"]:
+                row["year"] = values["bca_year"]
+        elif "MCA" in degree or "MASTER" in degree:
+            row["status"] = values["mca_status"]
+            if values["mca_year"]:
+                row["year"] = values["mca_year"]
+    candidate["education"] = education
+
+    save_overrides(overrides)
+    profile = load_profile()
+    sync_profile_to_db(session, profile)
+    session.commit()
+    return _redirect(
+        "/profile",
+        "Profile saved to config/profile.local.yaml. Unknown values stay empty.",
+    )
+
+
+@router.post("/profile/reset")
+def profile_reset(session: Session = Depends(get_session)):
+    reset_overrides()
+    profile = load_profile()
+    sync_profile_to_db(session, profile)
+    session.commit()
+    return _redirect("/profile", "Local overrides removed; using config/profile.yaml.")

@@ -59,6 +59,7 @@ def verify_url(url: str, http: HttpClient) -> dict[str, object]:
             "status": "unverified",
             "note": "Page could not be fetched (network error, robots.txt or timeout).",
             "http_status": None,
+            "final_url": "",
         }
 
     status_code = response.status_code
@@ -70,12 +71,14 @@ def verify_url(url: str, http: HttpClient) -> dict[str, object]:
             "status": "unverified",
             "note": f"HTTP {status_code}: site blocks automated access. Human check required.",
             "http_status": status_code,
+            "final_url": str(response.url),
         }
     if status_code >= 500:
         return {
             "status": "unverified",
             "note": f"HTTP {status_code}: employer site error. Retry later.",
             "http_status": status_code,
+            "final_url": str(response.url),
         }
 
     html = response.text[: http.max_bytes]
@@ -94,6 +97,7 @@ def verify_url(url: str, http: HttpClient) -> dict[str, object]:
                     "status": "expired",
                     "note": f"schema.org validThrough passed ({deadline:%d %b %Y}).",
                     "http_status": status_code,
+                    "final_url": str(response.url),
                 }
 
     expired_hits = [marker for marker in EXPIRED_MARKERS if marker in lowered]
@@ -102,6 +106,7 @@ def verify_url(url: str, http: HttpClient) -> dict[str, object]:
             "status": "expired",
             "note": f"Page says: '{expired_hits[0]}'.",
             "http_status": status_code,
+            "final_url": str(response.url),
         }
 
     blocked_hits = [marker for marker in BLOCKED_MARKERS if marker in lowered]
@@ -110,6 +115,7 @@ def verify_url(url: str, http: HttpClient) -> dict[str, object]:
             "status": "unverified",
             "note": f"Anti-bot page detected ('{blocked_hits[0]}'); human check required.",
             "http_status": status_code,
+            "final_url": str(response.url),
         }
 
     if len(lowered) < 200:
@@ -117,12 +123,14 @@ def verify_url(url: str, http: HttpClient) -> dict[str, object]:
             "status": "unverified",
             "note": "Page body too small to verify; human check required.",
             "http_status": status_code,
+            "final_url": str(response.url),
         }
 
     return {
         "status": "verified",
         "note": f"HTTP {status_code}, live page without closure markers.",
         "http_status": status_code,
+            "final_url": str(response.url),
     }
 
 

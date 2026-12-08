@@ -156,3 +156,60 @@ def test_listing_page_discovers_ats_board(session):
     company = session.scalar(select(Company).where(Company.ats_type == "greenhouse"))
     assert company is not None
     assert company.ats_token == "acme"
+
+
+def test_deep_verify_records_the_employer_url_after_a_redirect(session):
+    from app.db.models import DiscoveredJob
+    from app.discovery.service import deep_verify
+
+    class Response:
+        status_code = 200
+        url = "https://acme.example/careers/ai-engineer"
+        text = "<html><body>" + "We are hiring an AI engineer. " * 20 + "</body></html>"
+
+    class FakeHttp:
+        max_bytes = 2_000_000
+
+        def get(self, url):
+            return Response()
+
+    job = DiscoveredJob(
+        source_key="adzuna",
+        url="https://www.adzuna.com/land/ad/1",
+        url_hash="hash-official-test",
+        title="AI Engineer",
+        company="Acme",
+    )
+    session.add(job)
+    session.flush()
+    deep_verify(session, job, http=FakeHttp(), settings=get_settings())
+    assert job.official_url == "https://acme.example/careers/ai-engineer"
+    assert job.company_domain == "acme.example"
+
+
+def test_deep_verify_does_not_call_an_aggregator_redirect_official(session):
+    from app.db.models import DiscoveredJob
+    from app.discovery.service import deep_verify
+
+    class Response:
+        status_code = 200
+        url = "https://www.adzuna.com/land/ad/1"
+        text = "<html><body>" + "Apply for this role. " * 30 + "</body></html>"
+
+    class FakeHttp:
+        max_bytes = 2_000_000
+
+        def get(self, url):
+            return Response()
+
+    job = DiscoveredJob(
+        source_key="adzuna",
+        url="https://www.adzuna.com/land/ad/1",
+        url_hash="hash-aggregator-test",
+        title="AI Engineer",
+        company="Acme",
+    )
+    session.add(job)
+    session.flush()
+    deep_verify(session, job, http=FakeHttp(), settings=get_settings())
+    assert job.official_url == ""

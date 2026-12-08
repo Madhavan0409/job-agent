@@ -296,6 +296,20 @@ def deep_verify(session: Session, job: DiscoveredJob, http: HttpClient | None = 
     job.verification_note = str(result["note"])
     job.http_status = result["http_status"]  # type: ignore[assignment]
     job.verified_at = _now()
+
+    # A followed redirect can land on the employer's own page. Record it as
+    # the official URL only when it left the listing host and is not another
+    # aggregator. This is evidence from the live page, not a guess.
+    final_url = str(result.get("final_url") or "")
+    if final_url and job.verification_status != "expired":
+        from app.recruitment.companies import _is_job_board_host, domain_of
+
+        final_host = domain_of(final_url)
+        listing_host = domain_of(job.url)
+        if final_host and final_host != listing_host and not _is_job_board_host(final_host):
+            job.official_url = final_url
+            job.company_domain = final_host
+
     if job.verification_status == "expired":
         job.is_active = False
     session.flush()

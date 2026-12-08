@@ -36,6 +36,8 @@ JOB_BOARD_BRANDS = {
     "himalayas",
     "arbeitnow",
     "weworkremotely",
+    "adzuna",
+    "jooble",
     "linkedin",
     "naukri",
     "indeed",

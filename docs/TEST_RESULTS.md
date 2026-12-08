@@ -20,7 +20,7 @@ python -m pytest -q
 ```
 
 ```text
-302 passed, 13 warnings in 376.13s (0:06:16)
+311 passed, 13 warnings in 446.11s (0:07:26)
 ```
 
 The 13 warnings are a `langsmith` deprecation notice from the installed LangChain dependency, not from this project.
@@ -46,13 +46,14 @@ The 13 warnings are a `langsmith` deprecation notice from the installed LangChai
 | `tests/test_scoring_regressions.py` | 17 | MCA status, branch restrictions, non-technical titles, relevant vs generic title tokens, required-vs-preferred skills, preference-driven bands, the current score version and named sub-scores. |
 | `tests/test_search_service.py` | 13 | Request matching, location/remote rules, seniority and off-role rejection, unpaid filtering, dedupe, expiry and end-to-end service behaviour. |
 | `tests/test_search_api.py` | 6 | Search page, JSON API, filters, prepare/approve/save/reject/mark-applied actions and no-submit guarantees. |
-| `tests/test_sources.py` | 8 | Adzuna/Jooble key gating and parsing, adapter registration, generic RSS sources registered, employer discovery from listing pages, and unusable RSS redirects reported as failures. |
+| `tests/test_sources.py` | 10 | Adzuna/Jooble key gating and parsing, adapter registration, generic RSS sources registered, employer discovery from listing pages, unusable RSS redirects reported as failures, and deep verification recording an employer URL after a redirect while never calling an aggregator redirect official. |
+| `tests/test_profile_editor.py` | 4 | Local overrides merge over the canonical YAML without touching it; the profile page renders; saving writes overrides and reset removes them; an invalid email is rejected and nothing is written. |
 
 ### Interview coach (added 7 December 2026)
 
 | File | Tests | What is asserted |
 |---|---:|---|
-| `tests/test_coach_content.py` | 34 | 385 topics / 5,685 questions / 35 exercises validate; every topic has three answer levels; slugs unique; tracks consistent; the prerequisite graph is closed and acyclic; generated questions are labelled and grounded; 2,000+ scenarios are labelled, complete and unique; every track has scenarios. |
+| `tests/test_coach_content.py` | 37 | 403 topics / 5,952 questions / 35 exercises validate; every topic has three answer levels; slugs unique; tracks consistent; the prerequisite graph is closed and acyclic; generated questions are labelled and grounded; 2,000+ scenarios are labelled, complete and unique; every track has scenarios. |
 | `tests/test_coach_evaluation.py` | 11 | Weights sum to 1.0; strong answer scores ≥ 75; thin answer capped at 25; keyword stuffing capped; negated wrong claims are not penalised; LLM cannot lift a capped score. |
 | `tests/test_coach_coding.py` | 43 | Python, SQL and static harnesses; blocked imports/`eval`/`open`; wrong answers fail; per-case results; in-memory SQL with write statements rejected; retrieval, recall@k, embedding normalisation, attention, prompt budgeting, BM25, RRF, JSON parsing, PII redaction, memory trimming, softmax, cross-entropy, MLP forward, TF-IDF, bigram smoothing and edit distance reference solutions all pass. |
 | `tests/test_coach_interview.py` | 8 | Start/answer/finalise state machine; scores and dimensions persisted; weak topics and revisions created; no answers accepted after completion. |

@@ -493,6 +493,9 @@ TRACKS: dict[str, str] = {
     "system_design": "System Design",
     "testing": "Testing & Quality",
     "behavioural": "Behavioural & HR",
+    "blockchain": "Blockchain",
+    "game_dev": "Game Development",
+    "embedded": "Embedded Systems",
 }
 
 INTERVIEW_FORMATS: dict[str, dict[str, Any]] = {

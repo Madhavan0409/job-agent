@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% block title %}Profile · Job Agent{% endblock %}
+{% block content %}
+<h1>Candidate profile</h1>
+<p class="sub">These are the only facts the agent may repeat. Changes are saved to
+  <span class="mono">config/profile.local.yaml</span> (gitignored) and never rewrite the
+  commented <span class="mono">config/profile.yaml</span>. Unknown values stay empty; the agent asks instead of guessing.</p>
+
+{% if error %}<div class="flash error">{{ error }}</div>{% endif %}
+
+<div class="card">
+  <form method="post" action="/profile" class="filters" style="grid-template-columns: 1fr 1fr;">
+    <label class="field"><span>Full name</span>
+      <input type="text" name="full_name" required value="{{ values.full_name }}"></label>
+    <label class="field"><span>Headline</span>
+      <input type="text" name="headline" value="{{ values.headline }}"></label>
+    <label class="field"><span>Email</span>
+      <input type="email" name="email" required value="{{ values.email }}"></label>
+    <label class="field"><span>Phone (leave empty if unknown)</span>
+      <input type="text" name="phone" value="{{ values.phone }}"></label>
+    <label class="field"><span>Location</span>
+      <input type="text" name="location" value="{{ values.location }}"></label>
+    <label class="field"><span>Notice period</span>
+      <input type="text" name="notice_period" value="{{ values.notice_period }}"></label>
+    <label class="field"><span>Core skills (comma separated)</span>
+      <input type="text" name="skills_core" value="{{ values.skills_core }}"></label>
+    <label class="field"><span>Expected CTC (leave empty if unknown)</span>
+      <input type="text" name="expected_ctc" value="{{ values.expected_ctc }}"></label>
+    <label class="field"><span>Current CTC (leave empty if unknown)</span>
+      <input type="text" name="current_ctc" value="{{ values.current_ctc }}"></label>
+    <label class="field"><span>BCA graduation year</span>
+      <input type="text" name="bca_year" value="{{ values.bca_year }}"></label>
+    <label class="field"><span>MCA status</span>
+      <select name="mca_status">
+        {% for option in ['Pursuing', 'Completed'] %}
+        <option value="{{ option }}" {{ 'selected' if values.mca_status == option }}>{{ option }}</option>
+        {% endfor %}
+      </select></label>
+    <label class="field"><span>MCA year (expected or completed)</span>
+      <input type="text" name="mca_year" value="{{ values.mca_year }}"></label>
+    <label class="field"><span>Availability</span>
+      <span class="row" style="gap:16px">
+        <label class="row" style="gap:6px"><input type="checkbox" name="remote" value="1" {{ 'checked' if values.remote }}> Remote work</label>
+        <label class="row" style="gap:6px"><input type="checkbox" name="relocate" value="1" {{ 'checked' if values.relocate }}> Willing to relocate</label>
+      </span></label>
+    <div class="row" style="align-items:flex-end; gap:8px">
+      <button class="btn primary" type="submit">Save profile</button>
+    </div>
+  </form>
+  <form method="post" action="/profile/reset" data-confirm="Delete the local overrides and return to config/profile.yaml?">
+    <button class="btn small" type="submit">Reset to profile.yaml</button>
+  </form>
+</div>
+
+<div class="card" style="margin-top:16px">
+  <h3>Active overrides</h3>
+  {% if overrides %}
+  <pre class="text">{{ overrides_text }}</pre>
+  {% else %}
+  <div class="empty">No overrides. Everything comes from config/profile.yaml.</div>
+  {% endif %}
+</div>
+{% endblock %}

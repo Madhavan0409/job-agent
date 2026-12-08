@@ -1,18 +1,74 @@
-"""Candidate profile loading from config/profile.yaml."""
+"""Candidate profile loading from config/profile.yaml.
+
+Optional local overrides live in ``config/profile.local.yaml`` (gitignored)
+so the commented canonical file is never rewritten by the UI. The merge is
+deep and the overrides are the only thing the profile editor writes.
+"""
 
 from __future__ import annotations
 
 import logging
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Any
 
+import yaml
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.config import Settings, get_settings
+from app.config import CONFIG_DIR, Settings, get_settings
 from app.db.models import CandidateProfile
 
 log = logging.getLogger(__name__)
+
+OVERRIDES_PATH = CONFIG_DIR / "profile.local.yaml"
+
+
+def _merge(base: Any, extra: Any) -> Any:
+    if isinstance(base, dict) and isinstance(extra, dict):
+        merged = dict(base)
+        for key, value in extra.items():
+            merged[key] = _merge(base.get(key), value)
+        return merged
+    return extra
+
+
+def load_overrides(path: Path | None = None) -> dict[str, Any]:
+    target = path or OVERRIDES_PATH
+    if not target.exists():
+        return {}
+    try:
+        data = yaml.safe_load(target.read_text(encoding="utf-8"))
+    except (OSError, yaml.YAMLError) as exc:
+        log.warning("Could not read profile overrides: %s", type(exc).__name__)
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def save_overrides(data: dict[str, Any], path: Path | None = None) -> Path:
+    target = path or OVERRIDES_PATH
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(
+        "# Local profile overrides written by the Profile page.\n"
+        "# Gitignored. Delete this file to return to config/profile.yaml.\n"
+        + yaml.safe_dump(data, sort_keys=False, allow_unicode=True),
+        encoding="utf-8",
+    )
+    return target
+
+
+def reset_overrides(path: Path | None = None) -> bool:
+    target = path or OVERRIDES_PATH
+    try:
+        target.unlink()
+        return True
+    except FileNotFoundError:
+        return False
+
+
+def effective_profile(settings: Settings | None = None) -> dict[str, Any]:
+    settings = settings or get_settings()
+    return _merge(settings.profile or {}, load_overrides())
 
 
 @dataclass
@@ -62,7 +118,7 @@ class Profile:
 
 def load_profile(settings: Settings | None = None) -> Profile:
     settings = settings or get_settings()
-    raw = settings.profile or {}
+    raw = effective_profile(settings)
     candidate = raw.get("candidate") or {}
     experience = candidate.get("experience") or {}
     return Profile(
