@@ -1,4 +1,4 @@
-"""Three-verdict eligibility engine."""
+"""Eligibility engine verdicts."""
 
 from __future__ import annotations
 
@@ -8,12 +8,13 @@ import pytest
 
 from app.domain.eligibility import (
     ELIGIBLE,
+    INSUFFICIENT,
     NOT_ELIGIBLE,
     POTENTIALLY,
     evaluate_eligibility,
 )
 from app.domain.profile import load_profile
-from app.domain.requirements import extract_requirements
+from app.domain.requirements import Requirements, extract_requirements
 
 
 @pytest.fixture(scope="module")
@@ -106,3 +107,19 @@ def test_every_check_has_a_status_and_blocking_flag(profile):
     for check in result.checks:
         assert check["status"] in {"pass", "fail", "unknown", "note"}
         assert "blocking" in check
+
+
+def test_missing_information_is_its_own_verdict(profile):
+    result = evaluate_eligibility(
+        requirements=Requirements(),
+        profile=profile,
+        location="Bengaluru",
+        description="",
+    )
+    assert result.verdict == INSUFFICIENT
+    assert any("No usable job description" in reason for reason in result.reasons)
+
+
+def test_a_short_but_real_description_is_still_evaluated(profile):
+    result = _run("BCA or MCA. Fresher friendly. Bengaluru.", profile)
+    assert result.verdict != INSUFFICIENT

@@ -20,7 +20,7 @@ python -m pytest -q
 ```
 
 ```text
-274 passed, 13 warnings in 366.67s (0:06:06)
+277 passed, 13 warnings in 405.11s (0:06:45)
 ```
 
 The 13 warnings are a `langsmith` deprecation notice from the installed LangChain dependency, not from this project.
@@ -40,10 +40,10 @@ The 13 warnings are a `langsmith` deprecation notice from the installed LangChai
 | File | Tests | What is asserted |
 |---|---:|---|
 | `tests/test_requirements.py` | 16 | Degree, branch, batch, experience, marks, backlog, bond, fee, salary, deadline, work mode, selection steps, documents and required-vs-preferred skill extraction, with evidence and unknown status. |
-| `tests/test_eligibility.py` | 13 | Three verdicts; MCA pursuing vs completed; BCA acceptance; ambiguous criteria become `POTENTIALLY ELIGIBLE — VERIFY`; disclosed hard failures become `NOT ELIGIBLE`; preference mismatches stay notes. |
+| `tests/test_eligibility.py` | 15 | Four verdicts; MCA pursuing vs completed; BCA acceptance; ambiguous criteria become `POTENTIALLY ELIGIBLE - VERIFY`; disclosed hard failures become `NOT ELIGIBLE`; a missing description with no requirements becomes `INSUFFICIENT INFORMATION`; a short but real description is still evaluated; preference mismatches stay notes. |
 | `tests/test_ats.py` | 7 | Greenhouse, Lever, Ashby, SmartRecruiters and Workable URL parsing and board fetch/normalisation. |
 | `tests/test_recruitment_report.py` | 10 | A–F grouping, 23 fields, source-health table, "nothing suitable" messaging and expired-listing exclusion. |
-| `tests/test_scoring_regressions.py` | 16 | MCA status, branch restrictions, non-technical titles, relevant vs generic title tokens, required-vs-preferred skills and preference-driven bands. |
+| `tests/test_scoring_regressions.py` | 17 | MCA status, branch restrictions, non-technical titles, relevant vs generic title tokens, required-vs-preferred skills, preference-driven bands, the current score version and named sub-scores. |
 | `tests/test_search_service.py` | 13 | Request matching, location/remote rules, seniority and off-role rejection, unpaid filtering, dedupe, expiry and end-to-end service behaviour. |
 | `tests/test_search_api.py` | 6 | Search page, JSON API, filters, prepare/approve/save/reject/mark-applied actions and no-submit guarantees. |
 | `tests/test_sources.py` | 6 | Adzuna/Jooble key gating and parsing, adapter registration and employer discovery from listing pages. |

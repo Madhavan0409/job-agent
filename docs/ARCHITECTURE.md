@@ -132,7 +132,8 @@ failed   → prepared / rejected
 - `total` 0–100
 - `band`: `high_match` / `approval_required` / `below_threshold`
 - `eligibility`: `eligible` / `needs_review` / `rejected` (legacy dashboard view)
-- `verdict`: `ELIGIBLE` / `POTENTIALLY ELIGIBLE — VERIFY` / `NOT ELIGIBLE`
+- `verdict`: `ELIGIBLE` / `POTENTIALLY ELIGIBLE — VERIFY` / `NOT ELIGIBLE` / `INSUFFICIENT INFORMATION`
+- `sub_scores`: named eligibility, technical, experience, location and overall scores
 - `eligibility_reasons` and `eligibility_checks`: per-criterion evidence
 - `requirements`: the extracted structured requirements
 - `blockers`: hard reasons

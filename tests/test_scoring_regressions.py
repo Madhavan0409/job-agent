@@ -40,9 +40,25 @@ def _job(**overrides) -> JobInput:
     return JobInput(**base)
 
 
-def test_score_version_is_v2(profile, prefs):
+def test_score_version_is_current(profile, prefs):
+    from app.domain.scoring import SCORE_VERSION
+
     result = score_job(_job(), profile, prefs)
-    assert result.as_dict()["score_version"] == "v2"
+    assert result.as_dict()["score_version"] == SCORE_VERSION
+
+
+def test_named_sub_scores_are_reported(profile, prefs):
+    result = score_job(_job(), profile, prefs)
+    sub = result.as_dict()["sub_scores"]
+    assert set(sub) == {
+        "eligibility_match",
+        "technical_match",
+        "experience_match",
+        "location_match",
+        "overall_suitability",
+    }
+    assert 0 <= sub["overall_suitability"] <= 100
+    assert 0 <= sub["eligibility_match"] <= 100
 
 
 def test_completed_mca_requirement_is_not_treated_as_satisfied(profile, prefs):

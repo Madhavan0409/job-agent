@@ -49,7 +49,7 @@ This agent takes the opposite position:
 2. **Expands titles dynamically** from `config/preferences.yaml` role families plus seniority/role modifiers. No employer or role list is hardcoded.
 3. **Queries several sources in parallel by design**: public feeds, Adzuna/Jooble when keys are configured, ATS job URLs, and up to eight real listing pages for employer/ATS links. Every attempt gets a source-health row; a blocked or credential-less source is a failure, never a silent success.
 4. **Extracts requirements with evidence** (`app/domain/requirements.py`): degrees, branches, batches, experience range, marks, backlogs, age, bond, fee, salary, deadline, work mode, selection steps, documents, required vs preferred skills, and MCA completed vs pursuing.
-5. **Returns one of three verdicts**: `ELIGIBLE`, `POTENTIALLY ELIGIBLE — VERIFY` (unknown or ambiguous criteria), `NOT ELIGIBLE` (a disclosed hard requirement fails). Preference mismatches are notes, not legal rejections.
+5. **Returns one of four verdicts**: `ELIGIBLE`, `POTENTIALLY ELIGIBLE - VERIFY` (unknown or ambiguous criteria), `NOT ELIGIBLE` (a disclosed hard requirement fails), `INSUFFICIENT INFORMATION` (no usable description or requirements). Preference mismatches are notes, not legal rejections. Each job also reports named eligibility, technical, experience and location scores alongside the overall score.
 6. **Groups results A–F**: eligible fresher roles, paid internships, potentially eligible, experience-required, upcoming/walk-ins, not eligible. Every job shows 23 fields, including first discovered, last verified, posting date, deadline and official URL.
 7. **Prepares drafts only**: resume, cover letter, answers, missing-information list and the approval queue. A search run is always a dry run; nothing is submitted.
 
@@ -448,6 +448,7 @@ The current profile deliberately has **no phone number and no expected CTC**. Th
 - [Security and privacy](docs/SECURITY.md)
 - [Scheduling](docs/SCHEDULING.md)
 - [Recruitment-intelligence plan and audit](docs/recruitment-plan.md)
+- [Job sources and integration status](docs/SOURCES.md)
 - [Test results](docs/TEST_RESULTS.md)
 
 ## Author

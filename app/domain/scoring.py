@@ -21,7 +21,7 @@ BAND_HIGH = "high_match"
 BAND_APPROVAL = "approval_required"
 BAND_LOW = "below_threshold"
 
-SCORE_VERSION = "v2"
+SCORE_VERSION = "v3"
 
 # Titles that are technical only in their marketing copy. A listing called
 # "AI Content Writer" is not an AI engineering role.
@@ -126,6 +126,24 @@ class ScoreBreakdown:
     missing_required_skills: list[str] = field(default_factory=list)
     preferred_skills: list[str] = field(default_factory=list)
 
+    def sub_scores(self) -> dict[str, float]:
+        """Named scores for the report.
+
+        A mandatory eligibility failure is never outranked by a high skill
+        score: the eligibility score is 0 for NOT ELIGIBLE regardless of the
+        technical component.
+        """
+        eligibility = {"ELIGIBLE": 100.0, "NOT ELIGIBLE": 0.0}.get(self.verdict, 60.0)
+        if self.verdict.startswith("INSUFFICIENT"):
+            eligibility = 40.0
+        return {
+            "eligibility_match": eligibility,
+            "technical_match": round(self.skills * 100, 1),
+            "experience_match": round(self.experience * 100, 1),
+            "location_match": round(self.location * 100, 1),
+            "overall_suitability": round(self.total, 1),
+        }
+
     def as_dict(self) -> dict[str, Any]:
         return {
             "total_score": self.total,
@@ -150,6 +168,7 @@ class ScoreBreakdown:
             "llm_used": self.llm_used,
             "model": self.model,
             "score_version": SCORE_VERSION,
+            "sub_scores": self.sub_scores(),
         }
 
 

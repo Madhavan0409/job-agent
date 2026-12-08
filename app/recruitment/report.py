@@ -24,6 +24,24 @@ GROUP_F = "F. Not eligible"
 GROUPS = [GROUP_A, GROUP_B, GROUP_C, GROUP_D, GROUP_E, GROUP_F]
 
 NOT_DISCLOSED = "Not disclosed"
+
+
+def _eligibility_pct(verdict: str) -> int:
+    """Coarse 0-100 view of the verdict for the one-line score summary."""
+    if verdict == "ELIGIBLE":
+        return 100
+    if verdict == "NOT ELIGIBLE":
+        return 0
+    if (verdict or "").startswith("INSUFFICIENT"):
+        return 40
+    return 60
+
+
+def _pct(value: Any) -> str:
+    try:
+        return f"{float(value) * 100:.0f}"
+    except (TypeError, ValueError):
+        return "n/a"
 COULD_NOT_VERIFY = "Could not verify"
 
 WALK_IN_RE = re.compile(r"\bwalk[\s-]?in\b|\bhiring\s+(?:event|drive)\b|\bcampus\s+drive\b|\bjob\s+fair\b", re.I)
@@ -106,6 +124,7 @@ class JobRecord:
         mode_text = NOT_DISCLOSED if mode in {"", "unknown"} else mode.title()
 
         reasons = list(job.eligibility_reasons or (score.eligibility_reasons if score else []) or [])
+        verdict = job.eligibility_verdict or (score.verdict if score else NOT_DISCLOSED)
 
         return [
             ("Title", job.title or NOT_DISCLOSED),
@@ -115,7 +134,7 @@ class JobRecord:
             ("Employment type", _join(job.employment_kind or job.employment_type)),
             ("Experience required", exp_text),
             ("Salary / stipend", salary_text or NOT_DISCLOSED),
-            ("Eligibility verdict", job.eligibility_verdict or (score.verdict if score else NOT_DISCLOSED)),
+            ("Eligibility verdict", verdict),
             ("Eligibility reasons", _join(reasons)),
             ("Verification level", (job.verification_level or "unverified").replace("_", " ").title()),
             ("Verification note", job.verification_note or NOT_DISCLOSED),
@@ -131,7 +150,15 @@ class JobRecord:
             ("Preferred skills", _join(req.get("preferred_skills"))),
             (
                 "Match score",
-                f"{score.total_score:.1f} / 100 ({score.band})" if score else NOT_DISCLOSED,
+                (
+                    f"{score.total_score:.1f} / 100 ({score.band})"
+                    f" \u00b7 eligibility {_eligibility_pct(verdict)}"
+                    f" \u00b7 technical {_pct(score.skills_score)}"
+                    f" \u00b7 experience {_pct(score.experience_score)}"
+                    f" \u00b7 location {_pct(score.location_score)}"
+                    if score
+                    else NOT_DISCLOSED
+                ),
             ),
             ("Process, documents, bond, fee", process),
         ]

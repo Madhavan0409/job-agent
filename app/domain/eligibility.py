@@ -1,11 +1,13 @@
-"""Three-verdict eligibility engine.
+"""Eligibility engine.
 
 Verdicts are exactly one of:
 
-* ``ELIGIBLE`` — every disclosed mandatory criterion is satisfied.
-* ``POTENTIALLY ELIGIBLE — VERIFY`` — nothing disclosed rules the candidate
+* ``ELIGIBLE`` - every disclosed mandatory criterion is satisfied.
+* ``POTENTIALLY ELIGIBLE - VERIFY`` - nothing disclosed rules the candidate
   out, but at least one criterion is unknown or ambiguous.
-* ``NOT ELIGIBLE`` — a disclosed mandatory criterion excludes the candidate.
+* ``NOT ELIGIBLE`` - a disclosed mandatory criterion excludes the candidate.
+* ``INSUFFICIENT INFORMATION`` - no usable job description or structured
+  requirement was available to evaluate at all.
 
 A missing fact is never treated as a pass, and an employer restriction is
 never silently relaxed. Preference mismatches (location, unpaid work) are
@@ -24,8 +26,9 @@ from app.domain.profile import Profile
 from app.domain.requirements import Requirements
 
 ELIGIBLE = "ELIGIBLE"
-POTENTIALLY = "POTENTIALLY ELIGIBLE — VERIFY"
+POTENTIALLY = "POTENTIALLY ELIGIBLE \u2014 VERIFY"
 NOT_ELIGIBLE = "NOT ELIGIBLE"
+INSUFFICIENT = "INSUFFICIENT INFORMATION"
 
 PASS = "pass"
 FAIL = "fail"
@@ -143,9 +146,11 @@ class EligibilityResult:
         if status in {FAIL, UNKNOWN, NOTE} and detail:
             self.reasons.append(detail)
 
-    def finalise(self) -> "EligibilityResult":
+    def finalise(self, *, insufficient: bool = False) -> "EligibilityResult":
         if any(c["status"] == FAIL for c in self.checks):
             self.verdict = NOT_ELIGIBLE
+        elif insufficient:
+            self.verdict = INSUFFICIENT
         elif any(c["status"] == UNKNOWN and c.get("blocking", True) for c in self.checks):
             self.verdict = POTENTIALLY
         else:
@@ -396,6 +401,26 @@ def _deadline_check(deadline: datetime | None, result: EligibilityResult) -> Non
         result.add("Deadline", PASS, f"Deadline {deadline:%d %b %Y}.")
 
 
+def _has_usable_evidence(requirements: Requirements, description: str) -> bool:
+    """Is there anything real to evaluate?
+
+    Short but meaningful descriptions stay evaluable (the tests and many
+    feeds use them). Only an empty/placeholder description with no structured
+    requirement is treated as insufficient information.
+    """
+    if len((description or "").strip()) >= 15:
+        return True
+    return bool(
+        requirements.degrees
+        or requirements.batches
+        or requirements.min_experience_years is not None
+        or requirements.required_skills
+        or requirements.selection_steps
+        or requirements.documents
+        or requirements.deadline
+    )
+
+
 def evaluate_eligibility(
     *,
     requirements: Requirements,
@@ -429,4 +454,11 @@ def evaluate_eligibility(
     if unpaid:
         result.add("Paid", NOTE, "Unpaid opportunity; the search prefers paid roles.")
 
-    return result.finalise()
+    insufficient = not _has_usable_evidence(requirements, description)
+    if insufficient:
+        result.add(
+            "Job description",
+            UNKNOWN,
+            "No usable job description or structured requirements were available.",
+        )
+    return result.finalise(insufficient=insufficient)
