@@ -118,7 +118,7 @@ skill_synonyms:
   Python: ["python", "py3"]
   SQL: ["sql", "postgres", "mysql", "sqlite", "t-sql", "query language"]
   FastAPI: ["fastapi", "fast api"]
-  "REST APIs": ["rest api", "restful", "rest services", "api development"]
+  "REST APIs": ["rest api", "rest apis", "restful", "rest services", "api development", "rest design", "http methods"]
   "Generative AI": ["generative ai", "genai", "gen ai", "generative artificial intelligence"]
   "LLM integration": ["llm", "large language model", "openai api", "llm api", "gpt", "claude api"]
   LangChain: ["langchain", "lang chain", "llamaindex", "llama index"]

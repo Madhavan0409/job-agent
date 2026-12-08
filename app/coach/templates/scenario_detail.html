@@ -1,0 +1,134 @@
+{% extends "base.html" %}
+{% block title %}Scenario · Interview Coach{% endblock %}
+{% block head %}<link rel="stylesheet" href="/coach-static/coach.css">{% endblock %}
+{% block content %}
+{% set coach_page = 'scenarios' %}
+{% include "partials/coach_nav.html" %}
+
+<section class="coach-hero">
+  <div>
+    <div class="row" style="gap:8px">
+      <span class="pill">{{ question.scenario_kind or 'scenario' }}</span>
+      <span class="pill">{{ question.difficulty }}</span>
+      {% if topic %}<span class="pill">{{ topic.track|track_label }}</span>{% endif %}
+    </div>
+    <h1 style="margin-top:10px">Applied scenario</h1>
+    {% if topic %}<p class="muted small">Primary concept: <a href="/coach/learn/{{ topic.slug }}">{{ topic.title }}</a></p>{% endif %}
+  </div>
+</section>
+
+<div class="split">
+  <div class="stack">
+    <div class="card">
+      <h2>The problem</h2>
+      <p style="font-size:1.05rem">{{ question.prompt }}</p>
+      {% if question.example %}
+      <div class="callout"><strong>Where it shows up:</strong> {{ question.example }}</div>
+      {% endif %}
+    </div>
+
+    <div class="card">
+      <h2>Your answer</h2>
+      <p class="subtle">Write it as you would say it. You get rubric feedback first, then the model answer.</p>
+      <form method="post" action="/coach/scenarios/{{ question.id }}/answer">
+        <textarea class="answer-box" name="answer" id="scenario-answer" placeholder="Structure helps: assumptions, approach, trade-offs, how you would verify it.">{{ submitted_answer }}</textarea>
+        <div class="row" style="margin-top:10px">
+          <button class="btn primary" type="submit">Evaluate my answer</button>
+        </div>
+      </form>
+
+      {% if evaluation %}
+      <div style="margin-top:18px">
+        <div class="row" style="align-items:flex-start; gap:18px">
+          <div class="score-ring {{ evaluation.score|score_class }}">{{ evaluation.score|round|int }}</div>
+          <div style="flex:1">
+            <h3 style="margin:0 0 8px">Feedback <span class="muted small">({{ evaluation.evaluator }})</span></h3>
+            <div class="dims">
+              {% for key, value in evaluation.dimensions.items() %}
+              <div class="dim">
+                <span>{{ key|title }}</span>
+                <div class="bar {{ value|score_class }}"><span style="width: {{ value }}%"></span></div>
+                <span class="value">{{ value|round|int }}</span>
+              </div>
+              {% endfor %}
+            </div>
+          </div>
+        </div>
+
+        {% if evaluation.correct_points %}
+        <h3 style="margin-top:14px">What you got right</h3>
+        <ul>{% for item in evaluation.correct_points %}<li>{{ item }}</li>{% endfor %}</ul>
+        {% endif %}
+        {% if evaluation.missing_points %}
+        <h3>What was missing</h3>
+        <ul>{% for item in evaluation.missing_points %}<li>{{ item }}</li>{% endfor %}</ul>
+        {% endif %}
+        {% if evaluation.incorrect_points %}
+        <h3>Incorrect or unsupported</h3>
+        <ul>{% for item in evaluation.incorrect_points %}<li>{{ item }}</li>{% endfor %}</ul>
+        {% endif %}
+        {% if evaluation.corrections %}
+        <h3>How to improve</h3>
+        <ul>{% for item in evaluation.corrections %}<li>{{ item }}</li>{% endfor %}</ul>
+        {% endif %}
+        {% if evaluation.notes %}
+        <div class="callout warn" style="margin-top:10px">
+          {% for note in evaluation.notes %}<div>{{ note }}</div>{% endfor %}
+        </div>
+        {% endif %}
+        {% if evaluation.followup %}
+        <div class="callout" style="margin-top:10px">
+          <strong>Next question the interviewer would ask:</strong> {{ evaluation.followup }}
+        </div>
+        {% endif %}
+      </div>
+      {% endif %}
+    </div>
+
+    <div class="card">
+      <h2>Model answer</h2>
+      <details open>
+        <summary>Short answer</summary>
+        <p>{{ question.simple_answer }}</p>
+      </details>
+      <details>
+        <summary>Interview-ready answer</summary>
+        <p>{{ question.interview_answer }}</p>
+      </details>
+      <details>
+        <summary>Expert-level answer</summary>
+        <p>{{ question.advanced_answer }}</p>
+      </details>
+    </div>
+  </div>
+
+  <div class="stack">
+    <div class="card">
+      <h3>Rubric points</h3>
+      {% if question.must_mention %}
+      <ul class="small">{% for item in question.must_mention %}<li>{{ item }}</li>{% endfor %}</ul>
+      {% else %}<div class="empty">No rubric points recorded.</div>{% endif %}
+    </div>
+
+    <div class="card">
+      <h3>Follow-ups</h3>
+      {% if question.followups %}
+      <ul class="small">{% for item in question.followups %}<li>{{ item }}</li>{% endfor %}</ul>
+      {% else %}<div class="empty">No follow-ups recorded.</div>{% endif %}
+    </div>
+
+    <div class="card">
+      <h3>Common mistakes</h3>
+      {% if question.common_wrong %}
+      <ul class="small">{% for item in question.common_wrong %}<li>{{ item }}</li>{% endfor %}</ul>
+      {% else %}<div class="empty">No mistakes recorded.</div>{% endif %}
+    </div>
+
+    <div class="card">
+      <h3>Interviewer goal</h3>
+      <p class="small">{{ question.interviewer_goal or 'Not recorded.' }}</p>
+      <p class="muted small">Source: {{ question.source }}. This is a practice scenario, never a claim that a company asked it.</p>
+    </div>
+  </div>
+</div>
+{% endblock %}

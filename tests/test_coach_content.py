@@ -79,6 +79,39 @@ def test_generated_questions_are_labelled_and_grounded():
         assert "company says" not in question["interview_answer"].lower()
 
 
+def test_scenario_bank_is_large_labelled_and_complete():
+    from app.coach.content import SCENARIO_QUESTIONS
+
+    assert len(SCENARIO_QUESTIONS) >= 2000
+    topic_slugs = {topic["slug"] for topic in TOPICS}
+    prompts = set()
+    for question in SCENARIO_QUESTIONS:
+        assert question["kind"] == "scenario_lab"
+        assert question["topic"] in topic_slugs
+        assert question["source_kind"] in {"generated_scenario", "authored_scenario"}
+        assert len(question["must_mention"]) >= 4, question["slug"]
+        assert len(question["followups"]) >= 2, question["slug"]
+        assert question["simple_answer"].strip()
+        assert len(question["simple_answer"]) < len(question["interview_answer"])
+        assert question["prompt"] not in prompts
+        prompts.add(question["prompt"])
+        # A practice scenario never claims a company asked it.
+        assert "google asked" not in question["prompt"].lower()
+
+
+def test_every_track_has_scenarios():
+    from app.coach.content import SCENARIO_QUESTIONS
+
+    tracks = {topic["track"] for topic in TOPICS}
+    covered = {
+        topic["track"]
+        for topic in TOPICS
+        for question in SCENARIO_QUESTIONS
+        if question["topic"] == topic["slug"]
+    }
+    assert tracks == covered
+
+
 def test_every_track_has_topics_and_questions():
     assert set(TRACKS) == set(TRACK_MODULES)
     for track in TRACKS:

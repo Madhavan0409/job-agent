@@ -1,6 +1,6 @@
 # Test results
 
-Measured on 7 December 2026 on the development machine, after merging the
+Measured on 8 December 2026 on the development machine, after merging the
 recruitment-intelligence and interview-coach branches:
 
 | | |
@@ -20,7 +20,7 @@ python -m pytest -q
 ```
 
 ```text
-264 passed, 13 warnings in 275.44s (0:04:35)
+274 passed, 13 warnings in 366.67s (0:06:06)
 ```
 
 The 13 warnings are a `langsmith` deprecation notice from the installed LangChain dependency, not from this project.
@@ -52,7 +52,7 @@ The 13 warnings are a `langsmith` deprecation notice from the installed LangChai
 
 | File | Tests | What is asserted |
 |---|---:|---|
-| `tests/test_coach_content.py` | 32 | 383 topics / 3,495 questions / 23 exercises validate; every topic has three answer levels; slugs unique; tracks consistent; the prerequisite graph is closed and acyclic; generated questions are labelled and grounded in authored topics. |
+| `tests/test_coach_content.py` | 34 | 385 topics / 5,685 questions / 35 exercises validate; every topic has three answer levels; slugs unique; tracks consistent; the prerequisite graph is closed and acyclic; generated questions are labelled and grounded; 2,000+ scenarios are labelled, complete and unique; every track has scenarios. |
 | `tests/test_coach_evaluation.py` | 11 | Weights sum to 1.0; strong answer scores ≥ 75; thin answer capped at 25; keyword stuffing capped; negated wrong claims are not penalised; LLM cannot lift a capped score. |
 | `tests/test_coach_coding.py` | 43 | Python, SQL and static harnesses; blocked imports/`eval`/`open`; wrong answers fail; per-case results; in-memory SQL with write statements rejected; retrieval, recall@k, embedding normalisation, attention, prompt budgeting, BM25, RRF, JSON parsing, PII redaction, memory trimming, softmax, cross-entropy, MLP forward, TF-IDF, bigram smoothing and edit distance reference solutions all pass. |
 | `tests/test_coach_interview.py` | 8 | Start/answer/finalise state machine; scores and dimensions persisted; weak topics and revisions created; no answers accepted after completion. |
@@ -61,6 +61,7 @@ The 13 warnings are a `langsmith` deprecation notice from the installed LangChai
 | `tests/test_coach_progress.py` | 7 | EMA knowledge updates; weak-topic thresholds; SM-2 intervals and lapses; dashboard aggregates and 14-day history. |
 | `tests/test_coach_api.py` | 9 | Every coach page renders; topic answer form returns rubric feedback; coding run returns test results; interview and company flows over HTTP; JSON endpoints; 404s. |
 | `tests/test_coach_prep.py` | 10 | Company+role prep maps AI roles to GenAI concepts; identical concepts for the same role at another company; every generated question is PREDICTED with a non-empty answer; only pasted text becomes REPORTED; no VERIFIED claim without a fetched page; uncovered skills are gaps, not invented lessons; repeating a prep creates no duplicates; platform search links are generated without scraping; the latest plan renders over HTTP. |
+| `tests/test_coach_scenarios.py` | 4 | The Scenario Lab list and detail pages render; submitting an answer returns rubric feedback and the model answer; an unknown scenario is a 404; the Applied scenario interview format selects only `scenario_lab` questions. |
 
 A running-server check (`python scripts/coach_smoke.py`) requested all 12 coach
 pages plus the topic detail page and received HTTP 200 with HTML for each.

@@ -18,7 +18,8 @@ Ollama model. No paid API, no subscription, no telemetry.
 | Mode | Route | What happens |
 |---|---|---|
 | **Dashboard** | `/coach` | Daily plan, knowledge trend, weak topics, due revisions, upcoming interviews, recent mocks. |
-| **Learn** | `/coach/learn` | 383 authored topics across 24 tracks. Each has an explanation, key points, interviewer expectations, misconceptions, real-work usage, and 3 answer levels. |
+| **Learn** | `/coach/learn` | 385 authored topics across 24 tracks. Each has an explanation, key points, interviewer expectations, misconceptions, real-work usage, and 3 answer levels. |
+| **Scenarios** | `/coach/scenarios` | 2,172 applied problems with rubric feedback, model answers and follow-ups; filter by track, level or text. |
 | **Revision** | `/coach/revision` | SM-2 style spaced repetition. Grade 0–5 after each recall; the next interval is scheduled from your grade. |
 | **Practice** | `/coach/practice` | 35 runnable coding/SQL exercises with hidden-style tests, complexity notes and an interview narrative. |
 | **Interview** | `/coach/interview` | Timed-format mock interviews: one question at a time, scored immediately, finalised with a summary and weak-topic extraction. |
@@ -37,10 +38,12 @@ script.
 Content is either **authored** (hand-written explanations and bank questions)
 or **generated from authored topics**: nine study angles per topic (explain,
 checklist, misconception, scenario, expectation, failure modes, compare,
-debug, prerequisite link). Generated answers only reuse the topic's own
-summary, explanation, key points, misconceptions and expectations, and they
-are stored with `source = generated_from_topic`. Nothing is scraped from
-question-sharing sites.
+debug, prerequisite link) plus five applied Scenario Lab archetypes
+(incident, design, trade-off, stakeholder, verify) and track capstones.
+Generated answers only reuse the topic's own summary, explanation, key
+points, misconceptions and expectations, and they are stored with
+`source = generated_from_topic` or `generated_scenario`. Nothing is scraped
+from question-sharing sites.
 
 ---
 
@@ -278,7 +281,7 @@ python -m app.cli init-db      # creates the coach tables alongside the agent's
 python -m app.cli serve        # http://127.0.0.1:8077/coach
 ```
 
-Content is seeded lazily on the first coach request (383 topics, 3,495 questions,
+Content is seeded lazily on the first coach request (385 topics, 5,685 questions,
 35 exercises) and is idempotent, so re-running never duplicates rows.
 
 Optional local model:

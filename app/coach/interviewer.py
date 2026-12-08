@@ -64,6 +64,10 @@ def pick_questions(
         )
     ).scalars().all()
 
+    kinds = spec.get("kinds")
+    if kinds:
+        rows = [row for row in rows if row.kind in kinds]
+
     ordered = sorted(
         rows,
         key=lambda q: (difficulties.index(q.difficulty), len(q.prompt)),

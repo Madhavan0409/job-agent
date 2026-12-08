@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% block title %}Scenario Lab · Interview Coach{% endblock %}
+{% block head %}<link rel="stylesheet" href="/coach-static/coach.css">{% endblock %}
+{% block content %}
+{% set coach_page = 'scenarios' %}
+{% include "partials/coach_nav.html" %}
+
+<section class="coach-hero">
+  <div>
+    <h1>Scenario Lab</h1>
+    <p>Applied, multi-constraint problems: incidents, designs, trade-offs, stakeholder explanations and
+      verification plans. Each one has rubric points, a model answer and follow-ups. They are practice
+      scenarios, not leaked company questions.</p>
+  </div>
+  <div class="hero-actions">
+    <span class="pill">{{ total }} scenarios</span>
+  </div>
+</section>
+
+<div class="card" style="margin-bottom:16px">
+  <form method="get" action="/coach/scenarios" class="form-grid">
+    <div>
+      <label for="track">Track</label>
+      <select id="track" name="track">
+        <option value="">All tracks</option>
+        {% for key, label in TRACKS.items() %}
+        <option value="{{ key }}" {{ 'selected' if filters.track == key }}>{{ label }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div>
+      <label for="difficulty">Difficulty</label>
+      <select id="difficulty" name="difficulty">
+        <option value="">Any</option>
+        {% for level in ['beginner', 'intermediate', 'advanced'] %}
+        <option value="{{ level }}" {{ 'selected' if filters.difficulty == level }}>{{ level|title }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div>
+      <label for="q">Search</label>
+      <input id="q" name="q" value="{{ filters.q }}" placeholder="e.g. cache, incident, embedding">
+    </div>
+    <div><button class="btn primary" type="submit">Filter</button></div>
+  </form>
+</div>
+
+<div class="card">
+  {% if rows %}
+  <table class="table">
+    <thead><tr><th>Scenario</th><th>Track</th><th>Type</th><th>Level</th></tr></thead>
+    <tbody>
+      {% for row in rows %}
+      <tr>
+        <td><a href="/coach/scenarios/{{ row.id }}">{{ row.prompt[:150] }}{{ '…' if row.prompt|length > 150 }}</a>
+          <div class="muted small">{{ row.topic.title if row.topic else '' }}</div>
+        </td>
+        <td class="small">{{ row.topic.track|track_label if row.topic else '—' }}</td>
+        <td><span class="pill">{{ row.scenario_kind or 'scenario' }}</span></td>
+        <td class="small">{{ row.difficulty }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  <p class="muted small">Showing {{ rows|length }} of {{ total }} scenarios. Filter to narrow the set.</p>
+  {% else %}
+  <div class="empty">No scenario matches those filters.</div>
+  {% endif %}
+</div>
+{% endblock %}

@@ -580,4 +580,18 @@ INTERVIEW_FORMATS: dict[str, dict[str, Any]] = {
         "questions": 15,
         "minutes": 30,
     },
+    "applied_scenario": {
+        "label": "Applied scenario interview",
+        "tracks": [
+            "python", "sql", "data_science", "machine_learning", "generative_ai",
+            "backend", "projects", "java", "javascript", "go", "systems",
+            "cs_fundamentals", "frontend", "mobile", "deep_learning", "nlp",
+            "computer_vision", "ai_agents", "data_engineering", "cloud_devops",
+            "security", "system_design", "testing", "behavioural",
+        ],
+        "difficulty": "intermediate",
+        "questions": 5,
+        "minutes": 40,
+        "kinds": ["scenario_lab"],
+    },
 }

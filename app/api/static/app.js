@@ -21,3 +21,12 @@ document.addEventListener("submit", (event) => {
     event.preventDefault();
   }
 });
+
+// Install as an app (PWA) where the browser supports it. Static assets only
+// are cached; see /static/sw.js for the privacy rule.
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("/sw.js").catch(() => {});
+  });
+}
+

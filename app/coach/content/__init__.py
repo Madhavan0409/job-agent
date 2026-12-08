@@ -10,6 +10,7 @@ generated from the authored fields by ``generated.py``.
 
 from __future__ import annotations
 
+from types import SimpleNamespace
 from typing import Any
 
 from app.coach.content import (
@@ -21,6 +22,7 @@ from app.coach.content import (
     machine_learning,
     projects,
     python,
+    scenarios,
     sql,
 )
 from app.coach.content.generated import build_generated_questions
@@ -36,7 +38,15 @@ AUTHORED_MODULES = {
 }
 
 TRACK_MODULES: dict[str, Any] = dict(AUTHORED_MODULES)
-TRACK_MODULES.update(extended.TRACK_MODULES)
+for _track, _module in extended.TRACK_MODULES.items():
+    if _track in TRACK_MODULES:
+        # Extend an authored track instead of replacing its module.
+        _existing = TRACK_MODULES[_track]
+        TRACK_MODULES[_track] = SimpleNamespace(
+            TOPICS=[*_existing.TOPICS, *_module.TOPICS]
+        )
+    else:
+        TRACK_MODULES[_track] = _module
 
 TOPICS: list[dict[str, Any]] = []
 for _module in TRACK_MODULES.values():
@@ -47,7 +57,15 @@ for _module in AUTHORED_MODULES.values():
     AUTHORED_QUESTIONS.extend(_module.QUESTIONS)
 
 GENERATED_QUESTIONS: list[dict[str, Any]] = build_generated_questions(TOPICS)
-QUESTIONS: list[dict[str, Any]] = [*AUTHORED_QUESTIONS, *GENERATED_QUESTIONS]
+SCENARIO_QUESTIONS: list[dict[str, Any]] = [
+    *scenarios.build_scenarios(TOPICS),
+    *scenarios.build_anchors(TOPICS),
+]
+QUESTIONS: list[dict[str, Any]] = [
+    *AUTHORED_QUESTIONS,
+    *GENERATED_QUESTIONS,
+    *SCENARIO_QUESTIONS,
+]
 
 EXERCISES: list[dict[str, Any]] = coding.EXERCISES
 
@@ -82,6 +100,11 @@ def validate() -> list[str]:
             problems.append(f"question {question['slug']} has no follow-ups")
         if len(question.get("simple_answer", "")) >= len(question.get("interview_answer", "")):
             problems.append(f"question {question['slug']} has identical answer levels")
+        if question.get("kind") == "scenario_lab":
+            if len(question.get("must_mention") or []) < 4:
+                problems.append(f"scenario {question['slug']} has fewer than 4 rubric points")
+            if len(question.get("followups") or []) < 2:
+                problems.append(f"scenario {question['slug']} has fewer than 2 follow-ups")
 
     for topic in TOPICS:
         if not topic.get("summary") or not topic.get("explanation"):
@@ -137,5 +160,6 @@ __all__ = [
     "TRACK_MODULES",
     "AUTHORED_MODULES",
     "GENERATED_QUESTIONS",
+    "SCENARIO_QUESTIONS",
     "validate",
 ]

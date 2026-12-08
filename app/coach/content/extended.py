@@ -2373,6 +2373,36 @@ TOPICS += pack("behavioural", [
 ])
 
 
+# ---------------------------------------------------------------------------
+# Late additions to authored tracks (merged with the existing module)
+# ---------------------------------------------------------------------------
+TOPICS += pack("generative_ai", [
+    ("genai-chatbot-development", "Chatbot development", "intermediate",
+     "A chatbot is a dialogue system with grounding, state and safety, not just a prompt.",
+     "A useful chatbot combines intent or free-form understanding, a dialogue state, retrieval or tool grounding, guardrails and an escalation path. The hard parts are context management, knowing when to refuse, and evaluating whole conversations rather than single turns.",
+     ["ground answers in retrieved context",
+      "keep dialogue state separate from raw history",
+      "escalate to a human on low confidence",
+      "evaluate transcripts, not single prompts"],
+     ["A chatbot is just a system prompt",
+      "More conversation history always improves the answer"],
+     "Expect grounding, state management and an evaluation plan.",
+     ["Customer-support assistant", "Internal FAQ bot over company docs"],
+     ["genai-prompt-engineering"]),
+    ("genai-dialogue-state", "Dialogue state", "advanced",
+     "State is the structured summary of what the conversation has established.",
+     "Instead of replaying every turn, keep slots and facts (who, what, constraints, decisions) plus a short summary. Update state after each turn, persist it, and rebuild the prompt from it. This bounds context growth and makes handoff and testing possible.",
+     ["store slots and decisions, not just text",
+      "persist state for resume and handoff",
+      "summarise old turns deliberately"],
+     ["The full transcript is the state",
+      "State can be inferred from the model each time"],
+     "Expect a bounded, inspectable state design.",
+     ["Multi-step booking", "Support handoff with context"],
+     ["genai-chatbot-development"]),
+])
+
+
 TRACK_MODULES: dict[str, Any] = {}
 for _topic in TOPICS:
     module = TRACK_MODULES.setdefault(_topic["track"], SimpleNamespace())

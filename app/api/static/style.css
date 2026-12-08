@@ -158,3 +158,20 @@ details summary { cursor: pointer; font-weight: 600; }
 .copybox input { flex: 1; }
 .progress { display: flex; align-items: center; gap: 12px; }
 .progress .bar { flex: 1; height: 10px; }
+
+/* ---------- mobile / installed-app layout ---------- */
+@media (max-width: 640px) {
+  .wrap { padding: 12px; }
+  .topbar { flex-wrap: wrap; gap: 8px; padding: 10px 12px; }
+  .nav { order: 3; width: 100%; overflow-x: auto; white-space: nowrap; -webkit-overflow-scrolling: touch; }
+  .nav a { flex: 0 0 auto; }
+  .spacer { display: none; }
+  h1 { font-size: 22px; }
+  h2 { font-size: 17px; }
+  .card { padding: 12px; }
+  table { display: block; width: 100%; overflow-x: auto; }
+  .kv { grid-template-columns: 1fr; }
+  .metrics, .stats { grid-template-columns: 1fr; }
+  .answer-box { min-height: 140px; }
+  .btn { min-height: 40px; }
+}

@@ -87,16 +87,22 @@ job the agent discovered can become a preparation plan without any copy-paste.
 
 ![Coach dashboard](docs/screenshots/coach-dashboard.png)
 
-- **383 authored topics across 24 tracks** (languages, CS fundamentals,
+- **385 authored topics across 24 tracks** (languages, CS fundamentals,
   frontend, mobile, data, ML, deep learning, NLP, computer vision, GenAI,
   agents, data engineering, cloud/DevOps, security, system design, testing,
   behavioural/HR). Each topic has an explanation,
   key points, interviewer expectations, common misconceptions, three answer
   levels (simple / interview-ready / advanced) and follow-ups.
-- **3,495 questions**: 48 hand-written bank questions plus nine grounded
-  study variants per topic (define, checklist, misconception, scenario,
-  expectation, failure modes, compare, debug, prerequisite link), each with
-  three answer levels, must-mention points and follow-ups.
+- **5,685 questions**: 48 hand-written bank questions, nine grounded study
+  variants per topic (define, checklist, misconception, scenario, expectation,
+  failure modes, compare, debug, prerequisite link), and 2,172 applied
+  Scenario Lab items. Each has three answer levels, must-mention points and
+  follow-ups.
+- **Scenario Lab**: 2,172 applied, multi-constraint problems (incidents,
+  designs, trade-offs, stakeholder explanations, verification plans, track
+  capstones, plus hand-written anchors) with rubric points, model answers and
+  follow-ups. An **Applied scenario interview** format uses them in mocks.
+  They are practice scenarios, never claimed as company-asked questions.
 - **Answer scoring** on a fixed rubric — technical 35%, conceptual 20%,
   practical 20%, clarity 15%, structure 10% — with hard caps so keyword-stuffed
   or very short answers cannot score well. Every score lists what you covered,
@@ -104,7 +110,7 @@ job the agent discovered can become a preparation plan without any copy-paste.
 - **Runnable practice**: 35 Python/SQL exercises executed in a child process
   (20 s timeout, in-memory SQLite for SQL, blocked system imports), with edge
   cases, complexity, an improved solution and a spoken narrative.
-- **Mock interviews** in 12 formats, plus a 15-question timed mock test.
+- **Mock interviews** in 13 formats (including Applied scenario), plus a 15-question timed mock test.
   Weak answers open weak-topic rows and schedule spaced revision (SM-2).
 - **Company research** classified `VERIFIED` / `REPORTED` / `PREDICTED`, each
   with a source URL or an explicit "no source" label. Predicted questions come
@@ -188,7 +194,17 @@ python -m app.cli serve
 | <http://127.0.0.1:8077/applications> | Applications | Prepared drafts, status history, approval queue |
 | <http://127.0.0.1:8077/import> | Import URL | Score one public job URL you found yourself |
 | <http://127.0.0.1:8077/coach> | **Interview Coach** | Learn, practice, mock interviews, company research, job plans |
+| <http://127.0.0.1:8077/coach/scenarios> | **Scenario Lab** | Applied multi-constraint problems with rubric feedback |
 | <http://127.0.0.1:8077/runs> | Runs | History of discovery and search runs |
+
+### Install it as an app
+
+- **PC:** open the dashboard in Edge/Chrome and choose **Install**. A shortcut
+  can also be created with `scripts\install_app_shortcut.ps1`.
+- **Phone:** run the server on your Wi-Fi with `ALLOW_REMOTE_UI=1` and a
+  `REMOTE_UI_TOKEN`, open `http://<pc-ip>:8077/?token=...`, then *Add to Home
+  Screen*. Full details, including the HTTPS limitation and the Android Termux
+  option, are in **[docs/APP.md](docs/APP.md)**.
 
 ### Use it
 
@@ -312,7 +328,7 @@ A Playwright end-to-end test drives the local ATS harness at `127.0.0.1`:
 - pauses on a simulated CAPTCHA instead of bypassing it
 - never clicks Submit in dry-run mode
 
-The combined suite is **227 passed** (127 agent + 91 coach + 9 dynamic prep) — see **[docs/TEST_RESULTS.md](docs/TEST_RESULTS.md)**.
+The combined suite is **270 passed** - see **[docs/TEST_RESULTS.md](docs/TEST_RESULTS.md)**.
 
 ---
 
@@ -427,6 +443,7 @@ The current profile deliberately has **no phone number and no expected CTC**. Th
 
 - [Architecture](docs/ARCHITECTURE.md)
 - [User guide](docs/USER_GUIDE.md)
+- [Use it as an app on PC and mobile](docs/APP.md)
 - [Interview coach](docs/COACH.md)
 - [Security and privacy](docs/SECURITY.md)
 - [Scheduling](docs/SCHEDULING.md)

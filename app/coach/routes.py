@@ -943,6 +943,121 @@ def company_reported(
 
 
 # --------------------------------------------------------------------------
+# Scenario Lab: applied, multi-constraint practice with rubric feedback
+# --------------------------------------------------------------------------
+def _scenario_question(session: Session, question_id: int) -> QuestionBankItem:
+    question = session.get(QuestionBankItem, question_id)
+    if question is None or question.kind != "scenario_lab":
+        raise HTTPException(404, "Scenario not found")
+    return question
+
+
+@router.get("/scenarios")
+def scenarios_home(
+    request: Request,
+    track: str = "",
+    difficulty: str = "",
+    q: str = "",
+    session: Session = Depends(get_session),
+):
+    profile = _profile(session)
+    statement = select(QuestionBankItem).where(QuestionBankItem.kind == "scenario_lab")
+    if track or difficulty:
+        statement = statement.join(
+            CurriculumTopic, CurriculumTopic.id == QuestionBankItem.topic_id
+        )
+    if track:
+        statement = statement.where(CurriculumTopic.track == track)
+    if difficulty:
+        statement = statement.where(QuestionBankItem.difficulty == difficulty)
+    if q:
+        statement = statement.where(QuestionBankItem.prompt.ilike(f"%{q}%"))
+    rows = session.scalars(statement.order_by(QuestionBankItem.id).limit(200)).all()
+    total = (
+        session.scalar(
+            select(func.count(QuestionBankItem.id)).where(
+                QuestionBankItem.kind == "scenario_lab"
+            )
+        )
+        or 0
+    )
+    ctx = _ctx(
+        session,
+        request,
+        profile=profile,
+        rows=rows,
+        total=total,
+        filters={"track": track, "difficulty": difficulty, "q": q},
+    )
+    return render(request, "scenarios.html", ctx)
+
+
+@router.get("/scenarios/{question_id}")
+def scenario_detail(
+    question_id: int, request: Request, session: Session = Depends(get_session)
+):
+    profile = _profile(session)
+    question = _scenario_question(session, question_id)
+    topic = session.get(CurriculumTopic, question.topic_id) if question.topic_id else None
+    ctx = _ctx(
+        session,
+        request,
+        profile=profile,
+        question=question,
+        topic=topic,
+        evaluation=None,
+        submitted_answer="",
+    )
+    return render(request, "scenario_detail.html", ctx)
+
+
+@router.post("/scenarios/{question_id}/answer")
+def scenario_answer(
+    question_id: int,
+    request: Request,
+    answer: str = Form(""),
+    session: Session = Depends(get_session),
+):
+    profile = _profile(session)
+    question = _scenario_question(session, question_id)
+    topic = session.get(CurriculumTopic, question.topic_id) if question.topic_id else None
+
+    llm = OllamaClient(get_settings())
+    evaluation = evaluate_answer(
+        question, answer, llm=llm if llm.available else None
+    )
+    mistake = (evaluation.missing_points or evaluation.incorrect_points or [""])[0]
+    if topic is not None:
+        progress.update_topic_result(
+            session,
+            profile.id,
+            topic.id,
+            evaluation.score,
+            mistake=str(mistake)[:300],
+            source="scenario",
+        )
+    progress.record_activity(
+        session,
+        profile,
+        minutes=6.0,
+        questions_answered=1,
+        score=evaluation.score,
+        meta={"mode": "scenario", "question": question.slug},
+    )
+    session.commit()
+    ctx = _ctx(
+        session,
+        request,
+        profile=profile,
+        question=question,
+        topic=topic,
+        evaluation=evaluation,
+        submitted_answer=answer,
+    )
+    return render(request, "scenario_detail.html", ctx)
+
+
+# --------------------------------------------------------------------------
 # Plans, schedule, progress, projects, quick revision
 # --------------------------------------------------------------------------
 @router.get("/plan")

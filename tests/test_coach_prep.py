@@ -87,13 +87,21 @@ def test_no_verified_claims_when_fetching_is_disabled(session):
     assert any("Fetching was disabled" in note for note in plan.notes)
 
 
-def test_uncovered_skill_is_reported_as_a_gap(session):
+def test_uncovered_skill_is_reported_as_a_gap(session, monkeypatch):
+    from app.coach import skills as skill_tools
+
     seed_all(session)
-    plan = build_role_prep(session, "Acme", "Chatbot Developer", max_questions=4)
-    assert "Chatbot development" in plan.skills
-    assert "Chatbot development" in plan.gaps
+    base = skill_tools.synonyms()
+    monkeypatch.setattr(
+        skill_tools,
+        "synonyms",
+        lambda: {**base, "Quantum widgets": ["quantum widget"]},
+    )
+    plan = build_role_prep(session, "Acme", "Quantum Widget Developer", max_questions=4)
+    assert "Quantum widgets" in plan.skills
+    assert "Quantum widgets" in plan.gaps
     # Gaps are never silently filled with invented curriculum.
-    assert all("chatbot" not in concept["title"].lower() for concept in plan.concepts)
+    assert all("quantum" not in concept["title"].lower() for concept in plan.concepts)
 
 
 def test_repeating_the_same_prep_does_not_duplicate_questions(session):

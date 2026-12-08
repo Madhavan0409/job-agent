@@ -19,7 +19,7 @@ DEFAULT_SYNONYMS: dict[str, list[str]] = {
     "Python": ["python"],
     "SQL": ["sql", "postgres", "mysql", "sqlite"],
     "FastAPI": ["fastapi"],
-    "REST APIs": ["rest api", "restful", "api development"],
+    "REST APIs": ["rest api", "rest apis", "restful", "api development", "rest design", "http methods"],
     "Generative AI": ["generative ai", "genai", "gen ai"],
     "LLM integration": ["llm", "large language model", "llm api"],
     "LangChain": ["langchain"],
