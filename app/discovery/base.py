@@ -180,9 +180,15 @@ class HttpClient:
             log.warning("GET %s failed: %s", url, type(exc).__name__)
             return None
 
-    def get_json(self, url: str, params: dict[str, Any] | None = None) -> Any | None:
-        if not self.robots_allowed(url):
-            log.warning("robots.txt disallows %s — skipping", url)
+    def get_json(
+        self,
+        url: str,
+        params: dict[str, Any] | None = None,
+        *,
+        check_robots: bool = True,
+    ) -> Any | None:
+        if check_robots and not self.robots_allowed(url):
+            log.warning("robots.txt disallows %s - skipping", url)
             return None
         self._throttle()
         try:

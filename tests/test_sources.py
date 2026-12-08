@@ -23,7 +23,7 @@ class FakeHttp:
         self.page = page
         self.max_bytes = 2_000_000
 
-    def get_json(self, url, params=None):
+    def get_json(self, url, params=None, **kwargs):
         return self.json_payloads.pop(0) if self.json_payloads else None
 
     def post_json(self, url, payload=None):

@@ -238,7 +238,10 @@ class AdzunaAdapter(SourceAdapter):
                 "max_days_old": max(int(self.freshness_days or 30), 1),
                 "content-type": "application/json",
             }
-            data = self.http.get_json(f"{base}/{page}", params)
+            # An official API authenticated with the user's own key is not a
+            # crawl, so the generic crawler robots rule does not apply here.
+            # The request is still rate-limited and never bypasses a login.
+            data = self.http.get_json(f"{base}/{page}", params, check_robots=False)
             if not data:
                 if page == 1:
                     raise RuntimeError("Adzuna returned no data (blocked, invalid key or network error).")
@@ -293,11 +296,25 @@ class JoobleAdapter(SourceAdapter):
             raise RuntimeError("Jooble credentials missing: set JOOBLE_API_KEY.")
         endpoint = str(cfg.get("endpoint") or "https://jooble.org/api")
         jobs: list[RawJob] = []
-        for page in range(1, int(cfg.get("pages") or 3) + 1):
-            data = self.http.post_json(
+        location = self.location
+
+        def query(page: int, where: str):
+            return self.http.post_json(
                 f"{endpoint.rstrip('/')}/{key}",
-                {"keywords": self.query, "location": self.location, "page": str(page)},
+                {"keywords": self.query, "location": where, "page": str(page)},
             )
+
+        data = query(1, location)
+        if data is not None and not (data.get("jobs") or []) and location and location.lower() != "india":
+            # Jooble indexes few city-level Indian listings; retry India-wide
+            # once and let the local location filter decide. Costs one extra call.
+            self.notes.append(f"No Jooble results for {location}; retried India-wide.")
+            location = "India"
+            data = query(1, location)
+
+        for page in range(1, int(cfg.get("pages") or 3) + 1):
+            if page > 1:
+                data = query(page, location)
             if not data:
                 if page == 1:
                     raise RuntimeError("Jooble returned no data (blocked, invalid key or network error).")
@@ -312,7 +329,7 @@ class JoobleAdapter(SourceAdapter):
                         title=clean_text(item.get("title")),
                         company=clean_text(item.get("company")),
                         description=clean_text(item.get("snippet")),
-                        location=clean_text(item.get("location")) or self.location,
+                        location=clean_text(item.get("location")) or location,
                         salary_text=clean_text(item.get("salary")),
                         employment_type=clean_text(item.get("type")),
                         posted_at=parse_datetime(item.get("updated")),
