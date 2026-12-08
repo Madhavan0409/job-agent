@@ -24,10 +24,12 @@ from app.db.models import (
     AgentRun,
     ApplicationApproval,
     ApplicationLog,
+    AuthorisedAccount,
     DiscoveredJob,
     JobApplication,
     JobMatchScore,
     JobSource,
+    RecruitmentMessage,
     ResumeVersion,
     SearchRun,
 )
@@ -40,6 +42,8 @@ from app.domain.matching import run_matching
 from app.domain.profile import load_profile, sync_profile_to_db
 from app.domain.scoring import SCORE_VERSION
 from app.domain.text import clean_text
+from app.integrations import gmail as gmail_tools
+from app.integrations import portals as portal_tools
 from app.materials.generator import generate_materials
 from app.pipeline import RunOptions, run_daily
 from app.recruitment.query import parse_search_request
@@ -1142,3 +1146,188 @@ def approve_for_job(job_id: int, session: Session = Depends(get_session)):
         "/applications",
         "Approved. Nothing is submitted until you explicitly submit or apply manually.",
     )
+
+
+# --------------------------------------------------------------------------
+# Integrations: portal capabilities and the optional Gmail read-only account
+# --------------------------------------------------------------------------
+def _integration_context(
+    session: Session,
+    request: Request,
+    **extra: Any,
+) -> dict[str, Any]:
+    accounts = session.scalars(
+        select(AuthorisedAccount).order_by(AuthorisedAccount.id.desc())
+    ).all()
+    gmail_account = next(
+        (a for a in accounts if a.provider == "gmail" and a.status == "connected"), None
+    )
+    messages = session.scalars(
+        select(RecruitmentMessage).order_by(RecruitmentMessage.id.desc()).limit(20)
+    ).all()
+    last = session.scalar(
+        select(RecruitmentMessage).order_by(RecruitmentMessage.retrieved_at.desc()).limit(1)
+    )
+    context = _ctx(
+        session,
+        request,
+        active="integrations",
+        portals=portal_tools.PORTALS,
+        portal_summary=portal_tools.summary(),
+        gmail_configured=gmail_tools.is_configured(),
+        gmail_status=gmail_tools.token_status(),
+        gmail_account=gmail_account,
+        messages=messages,
+        saved_count=session.scalar(select(func.count(RecruitmentMessage.id))) or 0,
+        interview_count=session.scalar(
+            select(func.count(RecruitmentMessage.id)).where(
+                RecruitmentMessage.status == "interview"
+            )
+        ) or 0,
+        last_retrieval=last.retrieved_at if last else None,
+        scan_records=None,
+        query=gmail_tools.DEFAULT_QUERY,
+        redirect_uri=gmail_tools.oauth_config()["redirect_uri"],
+    )
+    context.update(extra)
+    return context
+
+
+@router.get("/integrations")
+def integrations_page(request: Request, session: Session = Depends(get_session)):
+    return render(request, "integrations.html", _integration_context(session, request))
+
+
+@router.get("/integrations/gmail/connect")
+def gmail_connect(request: Request):
+    try:
+        state, challenge = gmail_tools.new_state()
+        url = gmail_tools.authorization_url(state, challenge)
+    except gmail_tools.GmailError as exc:
+        return _redirect("/integrations", str(exc), error=True)
+    return RedirectResponse(url, status_code=303)
+
+
+@router.get("/integrations/gmail/callback")
+def gmail_callback(
+    request: Request,
+    code: str = "",
+    state: str = "",
+    error: str = "",
+    session: Session = Depends(get_session),
+):
+    if error:
+        return _redirect("/integrations", f"Google returned: {error}", error=True)
+    verifier = gmail_tools.consume_state(state)
+    if not verifier:
+        return _redirect(
+            "/integrations", "Invalid or expired OAuth state. Try connecting again.", error=True
+        )
+    if not code:
+        return _redirect("/integrations", "Google returned no authorisation code.", error=True)
+    try:
+        token = gmail_tools.exchange_code(code, verifier)
+        token["email"] = gmail_tools.account_email(token["access_token"])
+    except gmail_tools.GmailError as exc:
+        return _redirect("/integrations", str(exc), error=True)
+    gmail_tools.save_token(token)
+    account = session.scalar(
+        select(AuthorisedAccount).where(
+            AuthorisedAccount.provider == "gmail",
+            AuthorisedAccount.account_email == token["email"],
+        )
+    ) or AuthorisedAccount(provider="gmail", account_email=token["email"])
+    account.scopes = token.get("scopes") or gmail_tools.SCOPES
+    account.token_path = str(gmail_tools.token_path())
+    account.status = "connected"
+    account.revoked_at = None
+    session.add(account)
+    session.commit()
+    return _redirect(
+        "/integrations",
+        f"Gmail connected read-only for {token['email']}. Nothing is saved until you review a scan.",
+    )
+
+
+@router.post("/integrations/gmail/scan")
+def gmail_scan(
+    request: Request,
+    query: str = Form(""),
+    limit: int = Form(25),
+    session: Session = Depends(get_session),
+):
+    try:
+        records = gmail_tools.scan(query.strip(), max(1, min(limit, 50)))
+    except gmail_tools.GmailError as exc:
+        return _redirect("/integrations", str(exc), error=True)
+    return render(
+        request,
+        "integrations.html",
+        _integration_context(
+            session,
+            request,
+            scan_records=records,
+            query=query or gmail_tools.DEFAULT_QUERY,
+        ),
+    )
+
+
+@router.post("/integrations/gmail/save")
+def gmail_save(
+    request: Request,
+    message_ids: list[str] = Form([]),
+    session: Session = Depends(get_session),
+):
+    if not message_ids:
+        return _redirect("/integrations", "Select at least one email to save.", error=True)
+    saved = 0
+    for message_id in message_ids[:50]:
+        try:
+            parsed = gmail_tools.parse_recruitment_email(gmail_tools.fetch_one(message_id))
+        except gmail_tools.GmailError as exc:
+            return _redirect("/integrations", str(exc), error=True)
+        exists = session.scalar(
+            select(RecruitmentMessage).where(
+                RecruitmentMessage.source == "gmail",
+                RecruitmentMessage.external_id == parsed["external_id"],
+            )
+        )
+        if exists:
+            continue
+        session.add(
+            RecruitmentMessage(
+                source="gmail",
+                external_id=parsed["external_id"],
+                thread_id=parsed["thread_id"],
+                company=parsed["company"],
+                job_title=parsed["job_title"],
+                status=parsed["status"],
+                interview_at=(
+                    datetime.fromisoformat(parsed["interview_at"])
+                    if parsed["interview_at"]
+                    else None
+                ),
+                subject=parsed["subject"],
+                snippet=parsed["snippet"],
+                source_url=parsed["source_url"],
+                saved=True,
+                meta=parsed,
+            )
+        )
+        saved += 1
+    session.commit()
+    return _redirect("/integrations", f"Saved {saved} reviewed recruitment email(s).")
+
+
+@router.post("/integrations/gmail/disconnect")
+def gmail_disconnect(session: Session = Depends(get_session)):
+    revoked = gmail_tools.revoke()
+    accounts = session.scalars(
+        select(AuthorisedAccount).where(AuthorisedAccount.provider == "gmail")
+    ).all()
+    for account in accounts:
+        account.status = "revoked"
+        account.revoked_at = datetime.now(timezone.utc).replace(tzinfo=None)
+    session.commit()
+    note = "Access revoked at Google and the local token deleted." if revoked else "Local token deleted."
+    return _redirect("/integrations", f"Gmail disconnected. {note}")

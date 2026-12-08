@@ -2,6 +2,8 @@
 .env
 .env.*
 !.env.example
+google_oauth_token.json
+google_oauth_token.*
 *.db
 *.db-journal
 *.db-wal

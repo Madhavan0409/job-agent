@@ -90,3 +90,9 @@ Interview questions are always classified:
 | We Work Remotely RSS | INTEGRATED (live) |
 | Custom RSS | INTEGRATED (configured by you) |
 | Remotive API | Blocked by robots.txt in this environment; reported as a failure |
+
+## G. Authorised accounts
+
+| Source | Status | Notes |
+|---|---|---|
+| Gmail | AUTHORISED_OAUTH_AVAILABLE | Google OAuth 2.0 with PKCE and the read-only `gmail.readonly` scope. Optional; implemented and mock-tested, live use needs `GOOGLE_CLIENT_ID`. Tokens are stored outside Git in `%LOCALAPPDATA%\job-agent`. The app cannot send, delete or modify mail. |

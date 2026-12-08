@@ -419,3 +419,58 @@ TRANSITIONS: dict[str, set[str]] = {
     "rejected": {"prepared"},
     "failed": {"prepared", "rejected"},
 }
+
+
+# ---------------------------------------------------------------------------
+# Authorised integrations (additive; created by create_all)
+# ---------------------------------------------------------------------------
+class AuthorisedAccount(TimestampMixin, Base):
+    """A user-authorised external account (currently Gmail only).
+
+    The OAuth token itself is stored on disk outside Git, never in this table.
+    """
+
+    __tablename__ = "authorised_accounts"
+    __table_args__ = (
+        UniqueConstraint("provider", "account_email", name="uq_account_provider_email"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    provider: Mapped[str] = mapped_column(String(40), index=True, default="gmail")
+    account_email: Mapped[str] = mapped_column(String(320), default="")
+    scopes: Mapped[list[str]] = mapped_column(JSON, default=list)
+    token_path: Mapped[str] = mapped_column(Text, default="")
+    status: Mapped[str] = mapped_column(String(20), default="connected", index=True)
+    connected_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    last_used_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+
+
+class RecruitmentMessage(TimestampMixin, Base):
+    """One reviewable recruitment email extracted from an authorised inbox."""
+
+    __tablename__ = "recruitment_messages"
+    __table_args__ = (
+        UniqueConstraint("source", "external_id", name="uq_message_source_external"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    source: Mapped[str] = mapped_column(String(40), default="gmail", index=True)
+    external_id: Mapped[str] = mapped_column(String(200), default="")
+    thread_id: Mapped[str] = mapped_column(String(200), default="")
+    company: Mapped[str] = mapped_column(String(200), default="")
+    job_title: Mapped[str] = mapped_column(String(200), default="")
+    status: Mapped[str] = mapped_column(String(30), default="unknown", index=True)
+    interview_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    subject: Mapped[str] = mapped_column(Text, default="")
+    snippet: Mapped[str] = mapped_column(Text, default="")
+    source_url: Mapped[str] = mapped_column(Text, default="")
+    company_id: Mapped[int | None] = mapped_column(
+        ForeignKey("companies.id", ondelete="SET NULL"), nullable=True
+    )
+    job_id: Mapped[int | None] = mapped_column(
+        ForeignKey("discovered_jobs.id", ondelete="SET NULL"), nullable=True
+    )
+    retrieved_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    saved: Mapped[bool] = mapped_column(Boolean, default=False)
+    meta: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)

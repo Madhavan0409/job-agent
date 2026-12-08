@@ -344,6 +344,16 @@ The combined suite is **270 passed** - see **[docs/TEST_RESULTS.md](docs/TEST_RE
 
 **URL import**: paste any public job URL. The importer checks `robots.txt`, fetches one page at a polite rate, reads schema.org `JobPosting` JSON-LD and visible text, then scores it. Login-protected or blocked pages are not fetched.
 
+### Integrations (optional)
+
+`/integrations` shows the real capability of every requested source and the optional Gmail connection.
+
+- **Portal registry**: each portal is marked by its best *permitted* access (official API, authorised OAuth, public listings, user export, manual-assisted or not supported). A login page is never treated as an API.
+- **Gmail (read-only)**: connect through Google's own OAuth consent screen with PKCE and the `gmail.readonly` scope. A scan reads only messages matching your query, parses company, role, status, interview date and instructions, and shows them for review. Nothing is saved until you tick the emails and confirm. You can disconnect and revoke at any time. The app never sees your password, never sends or deletes mail and stores the token outside Git in `%LOCALAPPDATA%\job-agent`.
+- Without `GOOGLE_CLIENT_ID` the page says Gmail is not configured; nothing pretends to be connected.
+
+Full source notes: **[docs/SOURCES.md](docs/SOURCES.md)**.
+
 ---
 
 ## Project structure

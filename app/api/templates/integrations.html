@@ -1,0 +1,139 @@
+{% extends "base.html" %}
+{% block title %}Integrations · Job Agent{% endblock %}
+{% block content %}
+
+<section class="hero">
+  <div>
+    <h1>Integrations</h1>
+    <p class="muted">What each source can actually do, and the optional read-only Gmail connection.
+      Nothing here logs in to a portal or bypasses an access control.</p>
+  </div>
+</section>
+
+<div class="cols">
+  <div class="stack">
+    <div class="card">
+      <h2>Gmail (read-only, optional)</h2>
+      {% if not gmail_configured %}
+      <div class="notice">
+        Not configured. Create an OAuth client in Google Cloud Console, enable the Gmail API and set
+        <span class="mono">GOOGLE_CLIENT_ID</span> (and <span class="mono">GOOGLE_CLIENT_SECRET</span> if your client type needs it)
+        in <span class="mono">.env</span>. Authorised redirect URI:
+        <span class="mono">{{ redirect_uri }}</span>
+      </div>
+      {% elif not gmail_status.connected %}
+      <p class="muted small">You will sign in on Google's own page. This app never sees your password.</p>
+      <a class="btn primary" href="/integrations/gmail/connect">Connect Gmail</a>
+      {% else %}
+      <p><strong>Connected:</strong> {{ gmail_status.email or 'unknown account' }}</p>
+      <p class="muted small">Scopes: {{ gmail_status.scopes|join(', ') if gmail_status.scopes else 'gmail.readonly' }}.
+        The app can read matching messages only; it cannot send, delete or change anything.</p>
+      <form method="post" action="/integrations/gmail/disconnect" data-confirm="Revoke Gmail access and delete the local token?">
+        <button class="btn small" type="submit">Disconnect and revoke</button>
+      </form>
+
+      <h3 style="margin-top:18px">Scan for recruitment emails</h3>
+      <form method="post" action="/integrations/gmail/scan" class="filters">
+        <input type="text" name="query" value="{{ query }}" placeholder="Gmail search query">
+        <input type="number" name="limit" value="25" min="1" max="50">
+        <button class="btn primary" type="submit">Scan (nothing is saved yet)</button>
+      </form>
+      <p class="muted small">Only messages matching this query are read. Review the parsed rows below,
+        then tick the ones worth keeping.</p>
+      {% endif %}
+    </div>
+
+    {% if scan_records is not none %}
+    <div class="card">
+      <h2>Review before saving ({{ scan_records|length }})</h2>
+      {% if scan_records %}
+      <form method="post" action="/integrations/gmail/save">
+        <table class="table">
+          <thead><tr><th>Save</th><th>Status</th><th>Company / role</th><th>Subject</th><th>Date</th></tr></thead>
+          <tbody>
+            {% for record in scan_records %}
+            <tr>
+              <td><input type="checkbox" name="message_ids" value="{{ record.external_id }}" checked></td>
+              <td><span class="chip {{ 'good' if record.status in ['offer','interview'] else ('warn' if record.status in ['applied','recruiter'] else 'muted') }}">{{ record.status }}</span></td>
+              <td class="small">{{ record.company or 'Unknown' }}<div class="muted">{{ record.job_title or 'Role not stated' }}</div></td>
+              <td class="small">{{ record.subject }}
+                {% if record.instructions %}<div class="muted small">{{ record.instructions|join(' · ') }}</div>{% endif %}
+              </td>
+              <td class="small">{{ record.interview_at or record.received_at or record.sent_at or 'Not disclosed' }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+        <button class="btn primary" type="submit">Save selected emails</button>
+      </form>
+      {% else %}
+      <div class="empty">No message matched that query.</div>
+      {% endif %}
+    </div>
+    {% endif %}
+
+    <div class="card">
+      <h2>Saved recruitment messages</h2>
+      {% if messages %}
+      <table class="table">
+        <thead><tr><th>Status</th><th>Company</th><th>Role</th><th>Interview</th><th>Retrieved</th></tr></thead>
+        <tbody>
+          {% for message in messages %}
+          <tr>
+            <td><span class="chip {{ 'good' if message.status in ['offer','interview'] else 'muted' }}">{{ message.status }}</span></td>
+            <td class="small">{{ message.company or 'Unknown' }}</td>
+            <td class="small">{{ message.job_title or 'Not stated' }}</td>
+            <td class="small">{{ message.interview_at or 'Not disclosed' }}</td>
+            <td class="small">{{ message.retrieved_at }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% else %}
+      <div class="empty">No recruitment emails saved yet.</div>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="stack">
+    <div class="card">
+      <h3>Status at a glance</h3>
+      <dl class="kv">
+        <dt>Gmail</dt><dd>{{ 'Connected' if gmail_status.connected else ('Configured, not connected' if gmail_configured else 'Not configured') }}</dd>
+        <dt>Saved emails</dt><dd>{{ saved_count }}</dd>
+        <dt>Interview emails</dt><dd>{{ interview_count }}</dd>
+        <dt>Last retrieval</dt><dd>{{ last_retrieval or 'Never' }}</dd>
+      </dl>
+    </div>
+    <div class="card">
+      <h3>Capability summary</h3>
+      <div class="chips">
+        {% for status, count in portal_summary.items() %}
+        <span class="chip {{ 'good' if status in ['OFFICIAL_API_AVAILABLE','AUTHORISED_OAUTH_AVAILABLE','PUBLIC_ACCESS_AVAILABLE'] else ('warn' if status == 'USER_EXPORT_SUPPORTED' else ('bad' if status == 'NOT_SUPPORTED' else 'muted')) }}">{{ status|replace('_', ' ')|title }}: {{ count }}</span>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="card" style="margin-top:16px">
+  <h2>Portal capability registry</h2>
+  <p class="muted small">A login page is not an API. Statuses record the best <em>permitted</em> access, not what might technically be scraped.</p>
+  <table class="table">
+    <thead><tr><th>Portal</th><th>Status</th><th>OAuth</th><th>Public listings</th><th>Export</th><th>Notes</th></tr></thead>
+    <tbody>
+      {% for portal in portals %}
+      {% set cls = 'good' if portal.status in ['OFFICIAL_API_AVAILABLE','AUTHORISED_OAUTH_AVAILABLE','PUBLIC_ACCESS_AVAILABLE'] else ('warn' if portal.status == 'USER_EXPORT_SUPPORTED' else ('bad' if portal.status == 'NOT_SUPPORTED' else 'muted')) %}
+      <tr>
+        <td><strong>{{ portal.name }}</strong>{% if portal.docs %}<div class="muted small">{{ portal.docs }}</div>{% endif %}</td>
+        <td><span class="chip {{ cls }}">{{ portal.status|replace('_', ' ')|title }}</span></td>
+        <td class="small">{{ 'Yes' if portal.oauth else 'No' }}</td>
+        <td class="small">{{ 'Yes' if portal.public_listings else 'No' }}</td>
+        <td class="small">{{ 'Yes' if portal.export else 'No' }}</td>
+        <td class="muted small">{{ portal.notes }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

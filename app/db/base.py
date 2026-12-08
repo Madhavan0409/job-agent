@@ -67,6 +67,7 @@ def get_session() -> Iterator[Session]:
 MIGRATIONS: list[tuple[int, str, str]] = [
     (1, "baseline_schema", "Initial schema: candidate profile, jobs, scores, applications, logs."),
     (2, "recruitment_intelligence", "Verification levels, structured requirements, eligibility verdicts, companies and search runs."),
+    (3, "authorised_integrations", "Authorised accounts and reviewed recruitment messages (tables created by create_all)."),
 ]
 
 # Additive columns for databases created before migration 2. CREATE TABLE

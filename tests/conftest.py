@@ -36,6 +36,16 @@ def _schema():
     yield
 
 
+@pytest.fixture(scope="session", autouse=True)
+def _cleanup_temp_dir():
+    """Remove the per-run temporary data directory when the session ends."""
+    yield
+    import shutil
+
+    engine.dispose()
+    shutil.rmtree(_TMP, ignore_errors=True)
+
+
 @pytest.fixture(autouse=True)
 def clean_db():
     Base.metadata.drop_all(bind=engine)
