@@ -1,0 +1,73 @@
+"""Labs: practical DSA content and graded aptitude drills."""
+
+from __future__ import annotations
+
+from sqlalchemy import select
+
+from app.coach.content import QUESTIONS, TOPICS
+from app.coach.models import CurriculumTopic, QuestionBankItem
+
+
+def test_dsa_labs_teach_practically_in_three_languages():
+    dsa = [topic for topic in TOPICS if topic["track"] == "dsa"]
+    assert len(dsa) >= 8
+    for topic in dsa:
+        meta = topic.get("meta") or {}
+        assert meta.get("what") and meta.get("why") and meta.get("how"), topic["slug"]
+        assert meta.get("mnemonic"), topic["slug"]
+        assert len(meta.get("trace") or []) >= 3, topic["slug"]
+        languages = {impl["language"] for impl in meta.get("implementations") or []}
+        assert {"Python", "C++", "Java"} <= languages, topic["slug"]
+        assert any(impl.get("runs") in (True, "True") for impl in meta["implementations"]), topic["slug"]
+        for item in meta.get("interview") or []:
+            assert item.get("evidence") in {"VERIFIED", "REPORTED", "COMMON PATTERN"}
+
+
+def test_aptitude_questions_have_valid_options_and_answers():
+    aptitude = [q for q in QUESTIONS if q["kind"] == "aptitude"]
+    assert len(aptitude) >= 50
+    for question in aptitude:
+        assert len(question["options"]) == 4, question["slug"]
+        index = question["correct_index"]
+        assert isinstance(index, int) and 0 <= index < 4, question["slug"]
+        assert question["options"][index] in question["interview_answer"]
+
+
+def test_labs_page_renders(client):
+    page = client.get("/coach/labs")
+    assert page.status_code == 200
+    assert "Labs" in page.text
+    assert "Aptitude" in page.text
+    assert "DSA" in page.text
+
+
+def test_dsa_topic_page_shows_trace_and_implementations(client, session):
+    client.get("/coach/labs")
+    topic = session.scalar(
+        select(CurriculumTopic).where(CurriculumTopic.track == "dsa")
+    )
+    page = client.get(f"/coach/learn/{topic.slug}")
+    assert page.status_code == 200
+    assert "Implementation lab" in page.text
+    assert "Step-by-step trace" in page.text
+    assert "C++" in page.text and "Java" in page.text
+
+
+def test_aptitude_submission_is_graded(client, session):
+    listing = client.get("/coach/labs/aptitude")
+    assert listing.status_code == 200
+
+    questions = session.scalars(
+        select(QuestionBankItem)
+        .where(QuestionBankItem.kind == "aptitude")
+        .order_by(QuestionBankItem.id)
+        .limit(10)
+    ).all()
+    data = {"ids": ",".join(str(q.id) for q in questions)}
+    for question in questions[:5]:
+        data[f"q_{question.id}"] = str(question.correct_index)
+
+    page = client.post("/coach/labs/aptitude", data=data)
+    assert page.status_code == 200
+    assert "50.0%" in page.text
+    assert "Correct" in page.text and "Incorrect" in page.text

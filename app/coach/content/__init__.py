@@ -14,9 +14,11 @@ from types import SimpleNamespace
 from typing import Any
 
 from app.coach.content import (
+    aptitude,
     backend,
     coding,
     data_science,
+    dsa,
     extended,
     generative_ai,
     machine_learning,
@@ -35,9 +37,10 @@ AUTHORED_MODULES = {
     "generative_ai": generative_ai,
     "backend": backend,
     "projects": projects,
+    "aptitude": aptitude,
 }
 
-TRACK_MODULES: dict[str, Any] = dict(AUTHORED_MODULES)
+TRACK_MODULES: dict[str, Any] = {**AUTHORED_MODULES, "dsa": dsa}
 for _track, _module in extended.TRACK_MODULES.items():
     if _track in TRACK_MODULES:
         # Extend an authored track instead of replacing its module.
@@ -105,6 +108,13 @@ def validate() -> list[str]:
                 problems.append(f"scenario {question['slug']} has fewer than 4 rubric points")
             if len(question.get("followups") or []) < 2:
                 problems.append(f"scenario {question['slug']} has fewer than 2 follow-ups")
+        if question.get("kind") == "aptitude":
+            options = question.get("options") or []
+            if len(options) < 2:
+                problems.append(f"aptitude {question['slug']} has no options")
+            index = question.get("correct_index")
+            if not isinstance(index, int) or not 0 <= index < len(options):
+                problems.append(f"aptitude {question['slug']} has an invalid correct_index")
 
     for topic in TOPICS:
         if not topic.get("summary") or not topic.get("explanation"):

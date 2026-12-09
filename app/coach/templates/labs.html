@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block title %}Labs · Interview Coach{% endblock %}
+{% block head %}<link rel="stylesheet" href="/coach-static/coach.css">{% endblock %}
+{% block content %}
+{% set coach_page = 'labs' %}
+{% include "partials/coach_nav.html" %}
+
+<section class="coach-hero">
+  <div>
+    <h1>Labs</h1>
+    <p>Hands-on practice, not just reading: implement the structure, trace it, then answer interview
+      questions about it. Python runs here; C++ and Java are shown side by side for review.</p>
+  </div>
+</section>
+
+<div class="grid stats">
+  <div class="card stat"><div class="label">DSA concepts</div><div class="value">{{ counts.dsa }}</div><div class="hint">with 3-language implementations</div></div>
+  <div class="card stat"><div class="label">Aptitude notes</div><div class="value">{{ counts.aptitude }}</div><div class="hint">formulas and shortcuts</div></div>
+  <div class="card stat"><div class="label">Aptitude drills</div><div class="value">{{ aptitude_questions }}</div><div class="hint">multiple choice with explanations</div></div>
+  <div class="card stat"><div class="label">Applied scenarios</div><div class="value">{{ scenario_questions }}</div><div class="hint">multi-constraint problems</div></div>
+</div>
+
+<div class="grid two" style="margin-top:16px">
+  <div class="card">
+    <h2>DSA foundation</h2>
+    <p class="muted small">What it is, why it exists, how it works, a trace, implementations and interview prompts.</p>
+    <a class="btn primary" href="/coach/learn?track=dsa">Open DSA labs</a>
+  </div>
+  <div class="card">
+    <h2>Aptitude drills</h2>
+    <p class="muted small">Quantitative notes with formulas and shortcuts, then a graded 10-question test.</p>
+    <a class="btn primary" href="/coach/labs/aptitude">Start aptitude test</a>
+  </div>
+  <div class="card">
+    <h2>Applied scenarios</h2>
+    <p class="muted small">Incident, design, trade-off, stakeholder and verification problems with rubric feedback.</p>
+    <a class="btn" href="/coach/scenarios">Open Scenario Lab</a>
+  </div>
+  <div class="card">
+    <h2>Code practice</h2>
+    <p class="muted small">{{ exercises }} runnable exercises: DSA, RAG, embeddings, BM25, attention, SQL and more.</p>
+    <a class="btn" href="/coach/practice">Open practice</a>
+  </div>
+</div>
+
+<div class="callout" style="margin-top:16px">
+  <strong>Company tags are evidence-labelled.</strong> A tag reads <span class="pill">COMMON PATTERN</span>
+  unless a company published it (<span class="pill good">VERIFIED</span>) or you supplied a candidate report
+  (<span class="pill warn">REPORTED</span>). No tag means a company asked an exact question without a source.
+</div>
+{% endblock %}

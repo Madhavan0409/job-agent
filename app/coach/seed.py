@@ -65,6 +65,7 @@ def _upsert_topics(session: Session) -> tuple[int, int]:
             "expectations": item.get("expectations", []),
             "real_world": item.get("real_world", []),
             "prerequisites": item.get("prerequisites", []),
+            "meta": item.get("meta", {}),
             "est_minutes": item.get("est_minutes", 25),
             "order_index": order,
             "is_core": True,
@@ -106,6 +107,8 @@ def _upsert_questions(session: Session) -> tuple[int, int]:
             "followups": item.get("followups", []),
             "answer_structure": item.get("answer_structure", "definition-working-example"),
             "source": item.get("source", item.get("source_kind", "authored")),
+            "options": item.get("options", []),
+            "correct_index": item.get("correct_index"),
         }
         row = existing.get(item["slug"])
         if row is None:

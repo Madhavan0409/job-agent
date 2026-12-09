@@ -82,6 +82,7 @@ class CurriculumTopic(TimestampMixin, Base):
     expectations: Mapped[list[str]] = mapped_column(JSON, default=list)
     real_world: Mapped[list[str]] = mapped_column(JSON, default=list)
     prerequisites: Mapped[list[str]] = mapped_column(JSON, default=list)
+    meta: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
     est_minutes: Mapped[int] = mapped_column(Integer, default=25)
     order_index: Mapped[int] = mapped_column(Integer, default=0)
     is_core: Mapped[bool] = mapped_column(Boolean, default=True)
@@ -143,6 +144,8 @@ class QuestionBankItem(TimestampMixin, Base):
     followups: Mapped[list[str]] = mapped_column(JSON, default=list)
     answer_structure: Mapped[str] = mapped_column(String(40), default="definition-working-example")
     source: Mapped[str] = mapped_column(String(80), default="authored")
+    options: Mapped[list[str]] = mapped_column(JSON, default=list)
+    correct_index: Mapped[int | None] = mapped_column(Integer, nullable=True)
 
     topic: Mapped[CurriculumTopic | None] = relationship(back_populates="questions")
 
@@ -496,6 +499,8 @@ TRACKS: dict[str, str] = {
     "blockchain": "Blockchain",
     "game_dev": "Game Development",
     "embedded": "Embedded Systems",
+    "dsa": "DSA",
+    "aptitude": "Aptitude",
 }
 
 INTERVIEW_FORMATS: dict[str, dict[str, Any]] = {

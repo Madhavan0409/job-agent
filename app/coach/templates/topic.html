@@ -47,6 +47,65 @@
       </div>
     </div>
 
+    {% if topic.meta %}
+    <div class="card">
+      <h2>Implementation lab</h2>
+      {% if topic.meta.what %}<h3>What it is</h3><p>{{ topic.meta.what }}</p>{% endif %}
+      {% if topic.meta.why %}<h3>Why it was introduced</h3><p>{{ topic.meta.why }}</p>{% endif %}
+      {% if topic.meta.how %}<h3>How it works</h3><p>{{ topic.meta.how }}</p>{% endif %}
+      {% if topic.meta.mnemonic %}
+      <div class="callout"><strong>How to remember it:</strong> {{ topic.meta.mnemonic }}</div>
+      {% endif %}
+
+      {% if topic.meta.formulas %}
+      <h3>Formulas</h3>
+      <ul>{% for item in topic.meta.formulas %}<li class="mono">{{ item }}</li>{% endfor %}</ul>
+      {% endif %}
+      {% if topic.meta.shortcuts %}
+      <h3>Shortcuts</h3>
+      <ul>{% for item in topic.meta.shortcuts %}<li>{{ item }}</li>{% endfor %}</ul>
+      {% endif %}
+
+      {% if topic.meta.trace %}
+      <h3>Step-by-step trace</h3>
+      <table class="table">
+        <tbody>
+          {% for row in topic.meta.trace %}
+          <tr>{% for cell in row %}<td class="{{ 'mono small' if loop.first else 'small' }}">{{ cell }}</td>{% endfor %}</tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% endif %}
+
+      {% if topic.meta.implementations %}
+      <h3>Implementation: Python, C++, Java</h3>
+      {% for impl in topic.meta.implementations %}
+      <details {{ 'open' if loop.first }}>
+        <summary>{{ impl.language }}
+          {% if impl.runs == 'True' or impl.runs is true %}<span class="pill good">runs here</span>
+          {% else %}<span class="pill">shown for review</span>{% endif %}
+        </summary>
+        <pre class="text" style="margin-top:8px">{{ impl.code }}</pre>
+      </details>
+      {% endfor %}
+      <p class="muted small">Python executes in the sandbox. C++ has no compiler on this machine; Java is shown for review in this view.</p>
+      {% endif %}
+
+      {% if topic.meta.interview %}
+      <h3>Interview prompts</h3>
+      <ul>
+        {% for item in topic.meta.interview %}
+        <li>{{ item.q }}
+          {% if item.company %}<span class="pill">{{ item.company }}</span>{% endif %}
+          {% if item.evidence %}<span class="pill {{ 'good' if item.evidence == 'VERIFIED' else ('warn' if item.evidence == 'REPORTED' else '') }}">{{ item.evidence|replace('_', ' ') }}</span>{% endif %}
+        </li>
+        {% endfor %}
+      </ul>
+      <p class="muted small">COMMON PATTERN means a widely reported style, not a claim that the company asked this exact question.</p>
+      {% endif %}
+    </div>
+    {% endif %}
+
     <div class="card" id="questions">
       <h2>Interview questions</h2>
       {% if questions %}

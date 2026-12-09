@@ -92,6 +92,13 @@ COLUMN_MIGRATIONS: dict[str, dict[str, str]] = {
         "eligibility_reasons": "JSON NOT NULL DEFAULT '[]'",
         "requirements": "JSON NOT NULL DEFAULT '{}'",
     },
+    "curriculum_topics": {
+        "meta": "JSON NOT NULL DEFAULT '{}'",
+    },
+    "question_bank": {
+        "options": "JSON NOT NULL DEFAULT '[]'",
+        "correct_index": "INTEGER",
+    },
 }
 
 
