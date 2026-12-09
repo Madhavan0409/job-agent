@@ -91,10 +91,11 @@ def build_context(profile: Profile, job: DiscoveredJob, score: JobMatchScore | N
 
     summary = (
         f"{profile.headline} based in {profile.location}. "
-        f"Completed a Data Science and Generative AI training / internship at "
-        f"{internship.get('company', 'PySpiders')}, building LLM, LangChain and RAG applications. "
-        f"Comfortable with {skill_phrase}, SQL, FastAPI and Power BI. "
-        f"Seeking a {job.title} role where I can contribute from day one."
+        f"During a Data Science and Generative AI internship at "
+        f"{internship.get('company', 'PySpiders')} I built LLM chatbots and "
+        f"retrieval-augmented pipelines with LangChain, embeddings and vector search. "
+        f"I work mainly in {skill_phrase}, and use SQL, FastAPI and Power BI for "
+        f"analysis and APIs."
     )
 
     return {

@@ -33,9 +33,7 @@
   .skills { margin: 0; }
   .skills .group { margin-bottom: 4px; }
   .skills .label { font-weight: 700; color: #132733; }
-  .job-target { background: #f2f8fa; border-left: 3px solid #0f5c72; padding: 6px 9px; font-size: 9.6pt; margin-bottom: 4px; }
   .muted { color: #5c7480; font-size: 9.4pt; }
-  .footer { margin-top: 12px; font-size: 8.4pt; color: #8399a3; }
 </style>
 </head>
 <body>
@@ -51,13 +49,6 @@
     {% if links.portfolio %}<span><a href="{{ links.portfolio }}">Portfolio</a></span>{% endif %}
   </div>
 </header>
-
-{% if job %}
-<div class="job-target">
-  <strong>Target role:</strong> {{ job.title }}{% if job.company %} · {{ job.company }}{% endif %}
-  {% if matched_skills %}<br><strong>Relevant strengths:</strong> {{ matched_skills | join(', ') }}{% endif %}
-</div>
-{% endif %}
 
 <h2>Profile</h2>
 <p>{{ summary }}</p>
@@ -114,7 +105,5 @@
   Languages: {{ languages | join(', ') }}.
   {% if profile.links.github %}GitHub: {{ profile.links.github }}{% endif %}
 </p>
-
-<div class="footer">Generated for {{ job.title if job else 'job applications' }} · facts sourced from the candidate profile.</div>
 </body>
 </html>
