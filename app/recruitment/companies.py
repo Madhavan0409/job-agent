@@ -53,6 +53,7 @@ JOB_BOARD_BRANDS = {
     "ycombinator",
     "workatastartup",
     "simplyhired",
+    "apna",
     "ziprecruiter",
 }
 
