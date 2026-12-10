@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}Aptitude test · Interview Coach{% endblock %}
+{% block title %}{{ quiz_title }} · Interview Coach{% endblock %}
 {% block head %}<link rel="stylesheet" href="/coach-static/coach.css">{% endblock %}
 {% block content %}
 {% set coach_page = 'labs' %}
@@ -7,14 +7,14 @@
 
 <section class="coach-hero">
   <div>
-    <h1>Aptitude test</h1>
-    <p>Ten questions from the aptitude bank. Answer all you can; the explanations appear after grading.</p>
+    <h1>{{ quiz_title }}</h1>
+    <p>Ten questions from the {{ kind }} bank. Answer all you can; the explanations appear after grading.</p>
   </div>
   {% if score is not none %}<div class="hero-actions"><div class="score-ring {{ score|score_class }}">{{ score|round|int }}</div></div>{% endif %}
 </section>
 
 {% if results is none %}
-<form method="post" action="/coach/labs/aptitude">
+<form method="post" action="/coach/labs/{{ kind }}">
   <input type="hidden" name="ids" value="{{ ids }}">
   {% for question in questions %}
   <div class="card" style="margin-bottom:12px">
@@ -46,6 +46,6 @@
   <p class="muted small">{{ result.question.interview_answer }}</p>
 </div>
 {% endfor %}
-<a class="btn" href="/coach/labs/aptitude">Try another set</a>
+<a class="btn" href="/coach/labs/{{ kind }}">Try another set</a>
 {% endif %}
 {% endblock %}

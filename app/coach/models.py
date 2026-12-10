@@ -501,6 +501,7 @@ TRACKS: dict[str, str] = {
     "embedded": "Embedded Systems",
     "dsa": "DSA",
     "aptitude": "Aptitude",
+    "verbal": "Verbal Ability",
 }
 
 INTERVIEW_FORMATS: dict[str, dict[str, Any]] = {

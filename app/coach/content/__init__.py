@@ -26,6 +26,7 @@ from app.coach.content import (
     python,
     scenarios,
     sql,
+    verbal,
 )
 from app.coach.content.generated import build_generated_questions
 
@@ -38,6 +39,7 @@ AUTHORED_MODULES = {
     "backend": backend,
     "projects": projects,
     "aptitude": aptitude,
+    "verbal": verbal,
 }
 
 TRACK_MODULES: dict[str, Any] = {**AUTHORED_MODULES, "dsa": dsa}

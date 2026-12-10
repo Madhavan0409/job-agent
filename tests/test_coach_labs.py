@@ -53,6 +53,21 @@ def test_dsa_topic_page_shows_trace_and_implementations(client, session):
     assert "C++" in page.text and "Java" in page.text
 
 
+def test_verbal_quiz_renders_and_has_valid_questions(client):
+    from app.coach.content import QUESTIONS
+
+    verbal = [q for q in QUESTIONS if q["kind"] == "verbal"]
+    assert len(verbal) >= 40
+    for question in verbal:
+        assert len(question["options"]) == 4
+        assert 0 <= question["correct_index"] < 4
+        assert question["options"][question["correct_index"]] in question["interview_answer"]
+
+    page = client.get("/coach/labs/verbal")
+    assert page.status_code == 200
+    assert "Verbal ability test" in page.text
+
+
 def test_aptitude_submission_is_graded(client, session):
     listing = client.get("/coach/labs/aptitude")
     assert listing.status_code == 200
