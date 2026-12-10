@@ -158,10 +158,16 @@ def validate() -> list[str]:
     for exercise in EXERCISES:
         if not exercise.get("starter_code") or not exercise.get("solution_code"):
             problems.append(f"exercise {exercise['slug']} is missing starter or solution code")
-        if exercise["harness"] in {"python", "sql"} and not exercise.get("cases"):
+        if exercise["harness"] in {"python", "sql", "java"} and not exercise.get("cases"):
             problems.append(f"exercise {exercise['slug']} has no test cases")
         if exercise["harness"] == "sql" and not exercise.get("setup_sql"):
             problems.append(f"exercise {exercise['slug']} has no setup SQL")
+        if exercise["harness"] == "java":
+            for case in exercise.get("cases") or []:
+                if "stdin" not in case or "expected_stdout" not in case:
+                    problems.append(
+                        f"java exercise {exercise['slug']} cases need stdin and expected_stdout"
+                    )
 
     return problems
 

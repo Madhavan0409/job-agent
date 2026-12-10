@@ -32,6 +32,8 @@ MAX_CODE_CHARS = 20_000
 MAX_CASES = 50
 PYTHON_TIMEOUT = 20
 SQL_TIMEOUT = 6
+JAVA_TIMEOUT = 10
+JAVA_COMPILE_TIMEOUT = 40
 
 BLOCKED_PATTERNS: list[tuple[str, str]] = [
     (r"\bimport\s+(?:os|sys|subprocess|socket|shutil|ctypes|multiprocessing|threading|urllib|requests|httpx|ftplib|pickle|marshal|importlib)\b", "Importing system or network modules is blocked in the runner."),
@@ -49,6 +51,17 @@ SQL_WRITE = re.compile(
     r"\b(insert|update|delete|drop|alter|create|replace|attach|detach|pragma|vacuum|reindex|trigger)\b",
     re.I,
 )
+
+# Best-effort Java restrictions, mirroring the Python scan. Not a sandbox.
+JAVA_BLOCKED: list[tuple[str, str]] = [
+    (r"\bjava\.io\b|\bjava\.nio\b|\bjava\.net\b|\bjavax\.net\b", "Java network and file packages are blocked in the runner."),
+    (r"\bSystem\.(?:load|loadLibrary)\b", "Loading native libraries is blocked."),
+    (r"\bRuntime\.getRuntime\b|\bProcessBuilder\b", "Process execution is blocked."),
+    (r"\bClass\.forName\b|\bgetDeclaredMethod\b|\bsetAccessible\b", "Reflection is blocked."),
+    (r"\bFiles\.\w+|\bFileInputStream\b|\bFileOutputStream\b|\bRandomAccessFile\b", "File access is blocked."),
+    (r"\bnew\s+Thread\b|\bExecutorService\b|\bForkJoinPool\b", "Starting threads is blocked."),
+    (r"\bsun\.misc\b|\bjdk\.internal\b|\bUnsafe\b", "Unsafe internals are blocked."),
+]
 
 HARNESS = r'''
 import importlib.util
@@ -376,14 +389,135 @@ def _run_static(exercise: CodingExercise, code: str) -> RunResult:
     )
 
 
+def scan_java(code: str) -> list[str]:
+    problems = []
+    for pattern, message in JAVA_BLOCKED:
+        if re.search(pattern, code):
+            problems.append(message)
+    return sorted(set(problems))
+
+
+def _run_java(exercise: CodingExercise, code: str) -> RunResult:
+    """Compile and run a Java solution against stdin/stdout cases.
+
+    Cases use {"stdin": ..., "expected_stdout": ...}. The class is named by
+    ``exercise.entrypoint`` (default ``Solution``) and must contain main.
+    This is best-effort isolation (timeouts, memory cap, blocked packages),
+    not a hardened sandbox.
+    """
+    cases = list(exercise.cases or [])[:MAX_CASES]
+    if not cases:
+        return RunResult(False, error="This exercise has no test cases.")
+    problems = scan_java(code)
+    if problems:
+        return RunResult(False, error=" ".join(problems), feedback={"blocked": problems})
+
+    class_name = re.sub(r"\W", "", exercise.entrypoint or "Solution") or "Solution"
+    javac = shutil.which("javac")
+    java = shutil.which("java")
+    if not javac or not java:
+        return RunResult(False, error="Java is not installed (javac/java not found on PATH).")
+
+    tmpdir = tempfile.mkdtemp(prefix="coach-java-")
+    started = time.perf_counter()
+    creationflags = getattr(subprocess, "CREATE_NO_WINDOW", 0) if os.name == "nt" else 0
+    try:
+        with open(os.path.join(tmpdir, f"{class_name}.java"), "w", encoding="utf-8") as fh:
+            fh.write(code)
+        compiled = subprocess.run(
+            [javac, "-encoding", "UTF-8", f"{class_name}.java"],
+            cwd=tmpdir,
+            env=_subprocess_env(tmpdir),
+            capture_output=True,
+            text=True,
+            timeout=JAVA_COMPILE_TIMEOUT,
+            creationflags=creationflags,
+        )
+        if compiled.returncode != 0:
+            return RunResult(
+                False,
+                error=((compiled.stderr or "") + (compiled.stdout or ""))[-2000:]
+                or "Compilation failed.",
+                duration_ms=int((time.perf_counter() - started) * 1000),
+                feedback={"note": "Fix the compile errors first."},
+            )
+
+        results = []
+        passed = 0
+        for index, case in enumerate(cases):
+            expected = str(case.get("expected_stdout", case.get("expected", "")))
+            try:
+                run = subprocess.run(
+                    [
+                        java,
+                        "-Xmx256m",
+                        "-XX:ActiveProcessorCount=1",
+                        "-Djava.security.manager=disallow",
+                        "-cp",
+                        tmpdir,
+                        class_name,
+                    ],
+                    cwd=tmpdir,
+                    env=_subprocess_env(tmpdir),
+                    input=str(case.get("stdin", "")),
+                    capture_output=True,
+                    text=True,
+                    timeout=JAVA_TIMEOUT,
+                    creationflags=creationflags,
+                )
+            except subprocess.TimeoutExpired:
+                results.append(
+                    {"index": index, "ok": False, "error": f"Timed out after {JAVA_TIMEOUT}s", "expected": expected}
+                )
+                continue
+            actual = (run.stdout or "").strip()
+            ok = actual == expected.strip()
+            passed += int(ok)
+            results.append(
+                {
+                    "index": index,
+                    "ok": ok,
+                    "actual": actual[:2000],
+                    "expected": expected.strip(),
+                    "stderr": (run.stderr or "")[-500:],
+                }
+            )
+        total = len(results)
+        ok = total > 0 and passed == total
+        return RunResult(
+            passed=ok,
+            tests_passed=passed,
+            tests_total=total,
+            output="\n".join(str(row.get("actual", "")) for row in results)[-3000:],
+            duration_ms=int((time.perf_counter() - started) * 1000),
+            score=round(100 * passed / total, 1) if total else 0.0,
+            feedback={
+                "cases": results[:MAX_CASES],
+                "notes": [] if ok else ["Compare exact stdout; trailing spaces and extra lines count."],
+            },
+        )
+    except subprocess.TimeoutExpired:
+        return RunResult(
+            False,
+            error=f"Compilation exceeded {JAVA_COMPILE_TIMEOUT}s.",
+            duration_ms=int((time.perf_counter() - started) * 1000),
+        )
+    finally:
+        shutil.rmtree(tmpdir, ignore_errors=True)
+
+
 def run_submission(exercise: CodingExercise, code: str) -> RunResult:
     code = code or ""
     if len(code) > MAX_CODE_CHARS:
         return RunResult(False, error=f"Code is longer than {MAX_CODE_CHARS} characters.")
+    if exercise.harness == "java":
+        return _run_java(exercise, code)
     problems = scan_code(code)
     if problems:
         return RunResult(False, error=" ".join(problems), feedback={"blocked": problems})
 
+    if exercise.harness == "java":
+        return _run_java(exercise, code)
     if exercise.harness == "sql":
         return _run_sql(exercise, code)
     if exercise.harness == "static":

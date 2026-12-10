@@ -12,6 +12,7 @@ from app.coach.seed import seed_all
 PYTHON_EXERCISES = [e for e in EXERCISES if e["harness"] == "python"]
 SQL_EXERCISES = [e for e in EXERCISES if e["harness"] == "sql"]
 STATIC_EXERCISES = [e for e in EXERCISES if e["harness"] == "static"]
+JAVA_EXERCISES = [e for e in EXERCISES if e["harness"] == "java"]
 
 
 def _row(exercise: dict) -> CodingExercise:
@@ -116,3 +117,24 @@ def test_oversized_submission_is_rejected():
 def test_seeded_exercises_match_content(session):
     seed_all(session)
     assert session.query(CodingExercise).count() == len(EXERCISES)
+
+
+@pytest.mark.parametrize("exercise", JAVA_EXERCISES, ids=lambda e: e["slug"])
+def test_reference_java_solutions_pass(exercise):
+    result = run_submission(_row(exercise), exercise["solution_code"])
+    assert result.passed, f"{exercise['slug']} failed: {result.error} {result.feedback}"
+
+
+def test_java_blocks_process_file_and_reflection_access():
+    exercise = JAVA_EXERCISES[0]
+    snippets = (
+        'Runtime.getRuntime().exec("dir");',
+        'new java.io.File(".");',
+        'new ProcessBuilder("cmd");',
+        'Class.forName("java.lang.Runtime");',
+    )
+    for snippet in snippets:
+        code = f"public class Solution {{ public static void main(String[] a) {{ {snippet} }} }}"
+        result = run_submission(_row(exercise), code)
+        assert not result.passed, snippet
+        assert "blocked" in (result.error or "").lower(), (snippet, result.error)
