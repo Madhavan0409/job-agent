@@ -93,7 +93,7 @@ job the agent discovered can become a preparation plan without any copy-paste.
   behavioural/HR). Each topic has an explanation,
   key points, interviewer expectations, common misconceptions, three answer
   levels (simple / interview-ready / advanced) and follow-ups.
-- **6,441 questions**: 48 hand-written bank questions, nine grounded study
+- **6,491 questions**: 48 hand-written bank questions, nine grounded study
   variants per topic (define, checklist, misconception, scenario, expectation,
   failure modes, compare, debug, prerequisite link), and 2,446 applied
   Scenario Lab items. Each has three answer levels, must-mention points and

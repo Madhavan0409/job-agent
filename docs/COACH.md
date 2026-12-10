@@ -282,7 +282,7 @@ python -m app.cli init-db      # creates the coach tables alongside the agent's
 python -m app.cli serve        # http://127.0.0.1:8077/coach
 ```
 
-Content is seeded lazily on the first coach request (433 topics, 6,441 questions,
+Content is seeded lazily on the first coach request (433 topics, 6,491 questions,
 35 exercises) and is idempotent, so re-running never duplicates rows.
 
 Optional local model:
