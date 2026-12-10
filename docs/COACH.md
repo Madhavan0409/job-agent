@@ -18,11 +18,11 @@ Ollama model. No paid API, no subscription, no telemetry.
 | Mode | Route | What happens |
 |---|---|---|
 | **Dashboard** | `/coach` | Daily plan, knowledge trend, weak topics, due revisions, upcoming interviews, recent mocks. |
-| **Learn** | `/coach/learn` | 433 authored topics across 29 tracks. Each has an explanation, key points, interviewer expectations, misconceptions, real-work usage, and 3 answer levels. |
-| **Scenarios** | `/coach/scenarios` | 2,446 applied problems with rubric feedback, model answers and follow-ups; filter by track, level or text. |
+| **Learn** | `/coach/learn` | 434 authored topics across 29 tracks. Each has an explanation, key points, interviewer expectations, misconceptions, real-work usage, and 3 answer levels. |
+| **Scenarios** | `/coach/scenarios` | 2,451 applied problems with rubric feedback, model answers and follow-ups; filter by track, level or text. |
 | **Labs** | `/coach/labs` | Practical DSA labs (trace, three-language implementations, interview prompts) and graded aptitude drills. |
 | **Revision** | `/coach/revision` | SM-2 style spaced repetition. Grade 0–5 after each recall; the next interval is scheduled from your grade. |
-| **Practice** | `/coach/practice` | 35 runnable coding/SQL exercises with hidden-style tests, complexity notes and an interview narrative. |
+| **Practice** | `/coach/practice` | 39 runnable coding/SQL exercises with hidden-style tests, complexity notes and an interview narrative. |
 | **Interview** | `/coach/interview` | Timed-format mock interviews: one question at a time, scored immediately, finalised with a summary and weak-topic extraction. |
 | **Company** | `/coach/company` | Evidence-classified company research: `VERIFIED`, `REPORTED`, `PREDICTED`, each with a source URL or an explicit "no source" label. |
 | **Weakness** | `/coach/weakness` | Open weak topics with the score that triggered them, sorted by severity. |
@@ -282,8 +282,8 @@ python -m app.cli init-db      # creates the coach tables alongside the agent's
 python -m app.cli serve        # http://127.0.0.1:8077/coach
 ```
 
-Content is seeded lazily on the first coach request (433 topics, 6,491 questions,
-35 exercises) and is idempotent, so re-running never duplicates rows.
+Content is seeded lazily on the first coach request (434 topics, 6,505 questions,
+39 exercises) and is idempotent, so re-running never duplicates rows.
 
 Optional local model:
 

@@ -2557,6 +2557,21 @@ TOPICS += pack("generative_ai", [
 ])
 
 
+TOPICS += pack("generative_ai", [
+    ("genai-rag-dummy-lab", "End-to-end RAG over a dummy handbook", "intermediate",
+     "Load a fictional handbook, chunk it, embed it, retrieve, cite and evaluate.",
+     "The lab uses data/labs/dummy_handbook.md. Chunk by headings, embed with TF-IDF or Ollama nomic-embed-text, retrieve top-k, assemble a prompt with numbered sources, and evaluate recall@k, citation validity and a faithfulness heuristic. Each stage is separately testable, which is the point: a fluent answer is not evidence that retrieval worked.",
+     ["evaluate retrieval and generation separately",
+      "citations must point at retrieved chunks",
+      "a faithfulness heuristic is not proof",
+      "chunking strategy changes retrieval quality"],
+     ["A fluent answer means it is grounded",
+      "Fixed-size chunking is always best"],
+     "Expect the stages to be named and evaluated separately.",
+     ["Support bots over internal docs", "Interview prep over a company handbook"],
+     ["genai-rag-architecture"]),
+])
+
 TRACK_MODULES: dict[str, Any] = {}
 for _topic in TOPICS:
     module = TRACK_MODULES.setdefault(_topic["track"], SimpleNamespace())

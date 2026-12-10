@@ -865,6 +865,90 @@ INSERT INTO applications VALUES
         ],
         tags=["nlp", "dynamic programming", "strings"],
     ),
+    E(
+        "rag-markdown-chunks",
+        "Heading-aware markdown chunks",
+        "generative_ai",
+        "intermediate",
+        "Split a markdown document into one chunk per level-2 heading. Return a list of "
+        "{'heading': <text after '## '>, 'body': <text until the next '## ' or end, stripped>}. "
+        "Ignore anything before the first '## '. Drop sections with an empty heading.",
+        "def solve(text):\n    # return [{'heading': ..., 'body': ...}]\n    pass\n",
+        "def solve(text):\n    chunks = []\n    heading = None\n    body = []\n    for line in text.splitlines():\n        if line.startswith('## '):\n            if heading is not None:\n                chunks.append({'heading': heading, 'body': '\\n'.join(body).strip()})\n            heading = line[3:].strip()\n            body = []\n        elif heading is not None:\n            body.append(line)\n    if heading is not None:\n        chunks.append({'heading': heading, 'body': '\\n'.join(body).strip()})\n    return [c for c in chunks if c['heading']]\n",
+        "Splitting on structure (headings) keeps each chunk about one idea, which is usually better than fixed-size windows for handbooks and documentation. Metadata is free because the heading is the section title.",
+        "O(total characters); one pass over the document.",
+        "Say that heading-aware chunking is only one strategy: fixed windows with overlap help when the document has no structure, and you should evaluate retrieval quality rather than assume.",
+        cases=[
+            {"args": ["# Title\nintro\n## A\none\n## B\ntwo\n"],
+             "expected": [{"heading": "A", "body": "one"}, {"heading": "B", "body": "two"}]},
+            {"args": ["no headings here"], "expected": []},
+            {"args": ["## Only\nline1\nline2"], "expected": [{"heading": "Only", "body": "line1\nline2"}]},
+        ],
+        tags=["rag", "chunking", "markdown"],
+    ),
+    E(
+        "rag-citation-check",
+        "Validate citations against retrieved context",
+        "generative_ai",
+        "intermediate",
+        "Given `answer` with markers like [1] or [12] and `context_ids` (the ids actually retrieved), "
+        "return the sorted list of unique cited ids that are not in the context. Return [] when every "
+        "citation is valid.",
+        "def solve(answer, context_ids):\n    # return sorted invalid citation ids\n    pass\n",
+        "import re\n\ndef solve(answer, context_ids):\n    cited = {int(n) for n in re.findall(r'\\[(\\d+)\\]', answer)}\n    allowed = {int(i) for i in context_ids}\n    return sorted(cited - allowed)\n",
+        "A citation is only trustworthy if the cited passage was actually retrieved. Checking this automatically catches the common 'looks grounded but cites nothing real' failure.",
+        "O(length of answer + number of ids).",
+        "Mention that citation validity is necessary but not sufficient: the cited passage must also support the claim, which needs a faithfulness check.",
+        cases=[
+            {"args": ["See [1] and [3].", ["1", "2"]], "expected": [3]},
+            {"args": ["No citations", ["1"]], "expected": []},
+            {"args": ["[12] and [2]", [2]], "expected": [12]},
+        ],
+        tags=["rag", "evaluation", "citations"],
+    ),
+    E(
+        "rag-hybrid-fusion",
+        "Fuse lexical and vector scores",
+        "generative_ai",
+        "intermediate",
+        "Given `bm25` and `vector` score lists of equal length and a weight `alpha`, min-max "
+        "normalise each list (a constant list normalises to zeros), then return "
+        "round(alpha * bm25_norm + (1 - alpha) * vector_norm, 6) for each item.",
+        "def solve(bm25, vector, alpha):\n    # return the fused scores\n    pass\n",
+        "def solve(bm25, vector, alpha):\n    def norm(values):\n        lo, hi = min(values), max(values)\n        if hi == lo:\n            return [0.0] * len(values)\n        return [(v - lo) / (hi - lo) for v in values]\n    a, b = norm(bm25), norm(vector)\n    return [round(alpha * x + (1 - alpha) * y, 6) for x, y in zip(a, b)]\n",
+        "Raw BM25 and cosine scores live on different scales, so adding them directly is meaningless. Min-max normalisation makes the weighted blend interpretable.",
+        "O(n).",
+        "Note the weakness: min-max depends on the candidate set, so scores are not comparable across queries. Rank fusion is the alternative.",
+        cases=[
+            {"args": [[1, 3], [4, 2], 0.5], "expected": [0.5, 0.5]},
+            {"args": [[0, 10], [0, 10], 0.7], "expected": [0.0, 1.0]},
+            {"args": [[5, 5], [1, 3], 0.5], "expected": [0.0, 0.5]},
+        ],
+        tags=["rag", "hybrid search", "ranking"],
+    ),
+    E(
+        "rag-faithfulness",
+        "Tiny faithfulness heuristic",
+        "generative_ai",
+        "advanced",
+        "Estimate whether an answer is supported by `context`. Take the unique lowercase "
+        "alphanumeric words of the answer longer than 3 characters, excluding the stopwords "
+        "{'this', 'that', 'with', 'from', 'have', 'will', 'your', 'they', 'them', 'what', 'when'}. "
+        "Return the fraction that also appear in the context, rounded to 2 decimals. An answer with "
+        "no content words returns 1.0.",
+        "def solve(answer, context):\n    # return the support fraction\n    pass\n",
+        "import re\n\nSTOP = {'this', 'that', 'with', 'from', 'have', 'will', 'your', 'they', 'them', 'what', 'when'}\n\ndef solve(answer, context):\n    words = {w for w in re.findall(r'[a-z0-9]+', answer.lower()) if len(w) > 3 and w not in STOP}\n    if not words:\n        return 1.0\n    context_words = set(re.findall(r'[a-z0-9]+', context.lower()))\n    return round(len(words & context_words) / len(words), 2)\n",
+        "This is a cheap overlap heuristic, not a proof of grounding. It catches answers that introduce lots of unsupported words, but it can be fooled by paraphrases and by copying context words into a wrong claim.",
+        "O(length of answer + context).",
+        "Be explicit that this is a heuristic. A stronger check uses an entailment model or an LLM judge, calibrated against human labels.",
+        cases=[
+            {"args": ["Python data analysis", "Python is used for data analysis"], "expected": 1.0},
+            {"args": ["Python Java", "Python only"], "expected": 0.5},
+            {"args": ["", "anything"], "expected": 1.0},
+            {"args": ["the and", "nothing"], "expected": 1.0},
+        ],
+        tags=["rag", "evaluation", "faithfulness"],
+    ),
 ]
 
 

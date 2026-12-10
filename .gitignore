@@ -9,7 +9,8 @@ config/profile.local.yaml
 *.db-journal
 *.db-wal
 *.db-shm
-/data/
+/data/*
+!/data/labs/
 /documents/
 /logs/
 /screenshots/
