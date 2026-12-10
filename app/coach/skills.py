@@ -119,7 +119,10 @@ def topics_for_skills(
     scored: list[tuple[int, CurriculumTopic]] = []
     lowered_skills = [s.lower() for s in skills]
     for topic in topics:
-        haystack = f"{topic.title} {topic.summary} {' '.join(topic.key_points or [])}".lower()
+        haystack = (
+            f"{topic.title} {topic.summary} {' '.join(topic.key_points or [])} "
+            f"{topic.track.replace('_', ' ')}"
+        ).lower()
         score = 0
         for skill in lowered_skills:
             if skill in haystack:
