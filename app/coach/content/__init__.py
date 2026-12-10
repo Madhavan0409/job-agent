@@ -14,6 +14,7 @@ from types import SimpleNamespace
 from typing import Any
 
 from app.coach.content import (
+    advanced_dsa,
     aptitude,
     backend,
     coding,
@@ -42,7 +43,7 @@ AUTHORED_MODULES = {
     "verbal": verbal,
 }
 
-TRACK_MODULES: dict[str, Any] = {**AUTHORED_MODULES, "dsa": dsa}
+TRACK_MODULES: dict[str, Any] = {**AUTHORED_MODULES, "dsa": dsa, "advanced_dsa": advanced_dsa}
 for _track, _module in extended.TRACK_MODULES.items():
     if _track in TRACK_MODULES:
         # Extend an authored track instead of replacing its module.

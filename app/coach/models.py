@@ -500,6 +500,7 @@ TRACKS: dict[str, str] = {
     "game_dev": "Game Development",
     "embedded": "Embedded Systems",
     "dsa": "DSA",
+    "advanced_dsa": "Advanced DSA",
     "aptitude": "Aptitude",
     "verbal": "Verbal Ability",
 }

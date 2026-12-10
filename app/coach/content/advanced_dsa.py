@@ -1,0 +1,285 @@
+"""Advanced DSA labs: data structures and algorithms that build on the basics.
+
+Same teaching format as the DSA foundation: what/why/how, a mnemonic, a
+trace, Python + C++ + Java implementations, and evidence-labelled interview
+prompts. Python runs in this environment; C++ is shown for review and Java
+is shown alongside.
+"""
+
+from __future__ import annotations
+
+from typing import Any
+
+
+def T(
+    slug: str,
+    title: str,
+    level: str,
+    summary: str,
+    explanation: str,
+    points: list[str],
+    mistakes: list[str],
+    expectations: list[str],
+    real_world: list[str],
+    *,
+    meta: dict[str, Any],
+    prereqs: list[str] | None = None,
+) -> dict[str, Any]:
+    return {
+        "track": "advanced_dsa",
+        "slug": slug,
+        "title": title,
+        "level": level,
+        "summary": summary,
+        "explanation": explanation,
+        "key_points": points,
+        "misconceptions": mistakes,
+        "expectations": expectations,
+        "real_world": real_world,
+        "prerequisites": prereqs or [],
+        "meta": meta,
+        "est_minutes": 30,
+    }
+
+
+def M(what: str, why: str, how: str, mnemonic: str, trace: list[list[str]],
+      implementations: list[dict[str, Any]], interview: list[dict[str, str]]) -> dict[str, Any]:
+    return {
+        "what": what,
+        "why": why,
+        "how": how,
+        "mnemonic": mnemonic,
+        "trace": trace,
+        "implementations": implementations,
+        "interview": interview,
+    }
+
+
+TOPICS: list[dict[str, Any]] = [
+    T(
+        "adv-union-find",
+        "Union-Find (Disjoint Set Union)",
+        "intermediate",
+        "Near O(1) connectivity queries with path compression and union by rank.",
+        "Union-Find maintains disjoint sets under merges. `find` returns the representative, `union` merges two sets. Path compression flattens the tree on every find and union by rank keeps it shallow, giving inverse-Ackermann amortised time - effectively constant. It powers Kruskal's MST, cycle detection and connected components.",
+        ["path compression flattens on find", "union by rank keeps trees shallow", "amortised inverse Ackermann"],
+        ["find is O(n) worst case always", "Rank must be the set size"],
+        ["Expect both optimisations to be named.", "Expect the Kruskal connection."],
+        ["Detecting redundant network cables", "Grouping duplicate records"],
+        prereqs=["dsa-graph-bfs-dfs"],
+        meta=M(
+            what="A forest of trees where each set has a representative; find walks to it and union links two representatives.",
+            why="Recomputing connected components after every edge is O(V+E) each time. DSU makes each merge and query almost free.",
+            how="parent[x] starts as x. find(x) recursively follows parent with compression. union(a,b): ra=find(a), rb=find(b); attach the lower-rank root under the higher, increment rank on a tie.",
+            mnemonic="Find the root, compress the path, attach the short tree under the tall one.",
+            trace=[
+                ["union(0,1)", "parent=[0,0,2,3]", "rank[0]=1"],
+                ["union(2,3)", "parent=[0,0,2,2]", "rank[2]=1"],
+                ["union(0,2)", "parent=[0,0,0,2]", "rank[0]=2"],
+                ["find(3)", "3 -> 2 -> 0", "compressed to 0"],
+            ],
+            implementations=[
+                {"language": "Python", "runs": "True",
+                 "code": "class DSU:\n    def __init__(self, n):\n        self.parent = list(range(n))\n        self.rank = [0] * n\n\n    def find(self, x):\n        while self.parent[x] != x:\n            self.parent[x] = self.parent[self.parent[x]]  # compression\n            x = self.parent[x]\n        return x\n\n    def union(self, a, b):\n        ra, rb = self.find(a), self.find(b)\n        if ra == rb:\n            return False\n        if self.rank[ra] < self.rank[rb]:\n            ra, rb = rb, ra\n        self.parent[rb] = ra\n        if self.rank[ra] == self.rank[rb]:\n            self.rank[ra] += 1\n        return True"},
+                {"language": "C++", "runs": "False",
+                 "code": "struct DSU {\n    std::vector<int> parent, rank_;\n    DSU(int n) : parent(n), rank_(n, 0) { std::iota(parent.begin(), parent.end(), 0); }\n    int find(int x) { return parent[x] == x ? x : parent[x] = find(parent[x]); }\n    bool unite(int a, int b) {\n        a = find(a); b = find(b);\n        if (a == b) return false;\n        if (rank_[a] < rank_[b]) std::swap(a, b);\n        parent[b] = a;\n        if (rank_[a] == rank_[b]) ++rank_[a];\n        return true;\n    }\n};"},
+                {"language": "Java", "runs": "False",
+                 "code": "class DSU {\n    int[] parent, rank;\n    DSU(int n) {\n        parent = new int[n]; rank = new int[n];\n        for (int i = 0; i < n; i++) parent[i] = i;\n    }\n    int find(int x) { return parent[x] == x ? x : (parent[x] = find(parent[x])); }\n    boolean union(int a, int b) {\n        a = find(a); b = find(b);\n        if (a == b) return false;\n        if (rank[a] < rank[b]) { int t = a; a = b; b = t; }\n        parent[b] = a;\n        if (rank[a] == rank[b]) rank[a]++;\n        return true;\n    }\n}"},
+            ],
+            interview=[
+                {"q": "Detect a cycle in an undirected graph with DSU.",
+                 "company": "Amazon", "evidence": "COMMON PATTERN"},
+                {"q": "Why is union by rank needed if you already compress paths?",
+                 "company": "Microsoft", "evidence": "COMMON PATTERN"},
+            ],
+        ),
+    ),
+    T(
+        "adv-dijkstra",
+        "Dijkstra's shortest path",
+        "advanced",
+        "Greedy shortest paths for non-negative weights using a priority queue.",
+        "Dijkstra repeatedly finalises the unvisited vertex with the smallest known distance, relaxing its edges. With a binary heap the cost is O((V+E) log V). Negative edges break the greedy invariant, so Bellman-Ford is needed there. The settled set is the invariant: once popped, a distance cannot improve.",
+        ["non-negative weights only", "heap gives O((V+E) log V)", "popped distance is final"],
+        ["Dijkstra works with negative edges", "You must relax every edge equally"],
+        ["Expect the settled invariant.", "Expect the negative-edge counterexample."],
+        ["Routing and maps", "Network latency paths"],
+        prereqs=["dsa-queue-deque"],
+        meta=M(
+            what="A single-source shortest-path algorithm for weighted graphs with non-negative edges.",
+            why="BFS only works for unweighted graphs. With weights, the cheapest frontier vertex is provably final, so a priority queue extends BFS correctly.",
+            how="dist[start]=0, others infinity. Push (0,start). Pop the smallest; if larger than dist, skip (stale entry). Relax each neighbour: if dist[u]+w < dist[v], update and push.",
+            mnemonic="Pop the smallest, settle it forever, relax its neighbours.",
+            trace=[
+                ["start A, edges A-B 2, A-C 5, B-C 1", "dist A=0", "push A"],
+                ["pop A", "B=2, C=5", "relax"],
+                ["pop B", "C=min(5,2+1)=3", "improved"],
+                ["pop C", "C finalized at 3", "stale 5 skipped"],
+            ],
+            implementations=[
+                {"language": "Python", "runs": "True",
+                 "code": "import heapq\n\ndef dijkstra(graph, start):\n    dist = {start: 0}\n    pq = [(0, start)]\n    while pq:\n        d, node = heapq.heappop(pq)\n        if d > dist.get(node, float('inf')):\n            continue                    # stale entry\n        for neighbour, weight in graph.get(node, []):\n            candidate = d + weight\n            if candidate < dist.get(neighbour, float('inf')):\n                dist[neighbour] = candidate\n                heapq.heappush(pq, (candidate, neighbour))\n    return dist"},
+                {"language": "C++", "runs": "False",
+                 "code": "std::vector<long long> dijkstra(const std::vector<std::vector<std::pair<int,int>>>& g, int start) {\n    const long long INF = 1e18;\n    std::vector<long long> dist(g.size(), INF);\n    using P = std::pair<long long,int>;\n    std::priority_queue<P, std::vector<P>, std::greater<P>> pq;\n    dist[start] = 0; pq.push({0, start});\n    while (!pq.empty()) {\n        auto [d, u] = pq.top(); pq.pop();\n        if (d > dist[u]) continue;\n        for (auto [v, w] : g[u]) if (d + w < dist[v]) { dist[v] = d + w; pq.push({dist[v], v}); }\n    }\n    return dist;\n}"},
+                {"language": "Java", "runs": "False",
+                 "code": "static long[] dijkstra(List<List<int[]>> g, int start) {\n    long INF = Long.MAX_VALUE / 4;\n    long[] dist = new long[g.size()];\n    java.util.Arrays.fill(dist, INF);\n    PriorityQueue<long[]> pq = new PriorityQueue<>(Comparator.comparingLong(a -> a[0]));\n    dist[start] = 0; pq.add(new long[]{0, start});\n    while (!pq.isEmpty()) {\n        long[] top = pq.poll();\n        int u = (int) top[1];\n        if (top[0] > dist[u]) continue;\n        for (int[] edge : g.get(u)) {\n            int v = edge[0], w = edge[1];\n            if (dist[u] + w < dist[v]) { dist[v] = dist[u] + w; pq.add(new long[]{dist[v], v}); }\n        }\n    }\n    return dist;\n}"},
+            ],
+            interview=[
+                {"q": "Why does Dijkstra fail with a negative edge?",
+                 "company": "Amazon", "evidence": "COMMON PATTERN"},
+                {"q": "How do you reconstruct the path, not just the distance?",
+                 "company": "Infosys", "evidence": "COMMON PATTERN"},
+            ],
+        ),
+    ),
+    T(
+        "adv-topological-sort",
+        "Topological sort",
+        "intermediate",
+        "Order a DAG so every edge points forward; detect cycles when the order is short.",
+        "Kahn's algorithm repeatedly removes zero in-degree vertices with a queue. DFS records post-order and reverses it. If fewer than V vertices are emitted, the graph has a cycle. Used for build systems, dependency resolution and course ordering.",
+        ["only for directed acyclic graphs", "Kahn uses in-degree and a queue", "a short order proves a cycle"],
+        ["Topological order is unique", "Any graph can be topologically sorted"],
+        ["Expect cycle detection to be explained.", "Expect the tie-breaking note."],
+        ["Build and package order", "Course prerequisites"],
+        prereqs=["dsa-graph-bfs-dfs"],
+        meta=M(
+            what="A linear order of a DAG's vertices consistent with every directed edge.",
+            why="Dependencies must run before dependants. A cycle means no valid order, which is exactly what a build tool must detect.",
+            how="Kahn: compute in-degrees, queue all zeros, pop and append, decrement neighbours, enqueue new zeros. If the output length is less than V, a cycle remains.",
+            mnemonic="Zero in-degree first; remove, decrement, repeat; short output = cycle.",
+            trace=[
+                ["edges A->C, B->C, C->D", "in-degree A0 B0 C2 D1", "queue A,B"],
+                ["pop A", "C=1", "queue B"],
+                ["pop B", "C=0", "queue C"],
+                ["pop C, D", "order A B C D", "all emitted"],
+            ],
+            implementations=[
+                {"language": "Python", "runs": "True",
+                 "code": "from collections import deque\n\ndef topo_order(graph):\n    indegree = {node: 0 for node in graph}\n    for node, neighbours in graph.items():\n        for neighbour in neighbours:\n            indegree[neighbour] = indegree.get(neighbour, 0) + 1\n    queue = deque([node for node, degree in indegree.items() if degree == 0])\n    order = []\n    while queue:\n        node = queue.popleft()\n        order.append(node)\n        for neighbour in graph.get(node, []):\n            indegree[neighbour] -= 1\n            if indegree[neighbour] == 0:\n                queue.append(neighbour)\n    return order if len(order) == len(indegree) else []   # [] means a cycle"},
+                {"language": "C++", "runs": "False",
+                 "code": "std::vector<int> topo(const std::vector<std::vector<int>>& g) {\n    std::vector<int> indeg(g.size(), 0), order;\n    for (auto& row : g) for (int v : row) ++indeg[v];\n    std::queue<int> q;\n    for (int i = 0; i < (int)g.size(); ++i) if (!indeg[i]) q.push(i);\n    while (!q.empty()) {\n        int u = q.front(); q.pop(); order.push_back(u);\n        for (int v : g[u]) if (--indeg[v] == 0) q.push(v);\n    }\n    return order.size() == g.size() ? order : std::vector<int>{};\n}"},
+                {"language": "Java", "runs": "False",
+                 "code": "static List<Integer> topo(List<List<Integer>> g) {\n    int[] indeg = new int[g.size()];\n    for (List<Integer> row : g) for (int v : row) indeg[v]++;\n    Deque<Integer> q = new ArrayDeque<>();\n    for (int i = 0; i < g.size(); i++) if (indeg[i] == 0) q.add(i);\n    List<Integer> order = new ArrayList<>();\n    while (!q.isEmpty()) {\n        int u = q.poll(); order.add(u);\n        for (int v : g.get(u)) if (--indeg[v] == 0) q.add(v);\n    }\n    return order.size() == g.size() ? order : List.of();\n}"},
+            ],
+            interview=[
+                {"q": "Course schedule: can all courses be finished?",
+                 "company": "Amazon", "evidence": "COMMON PATTERN"},
+                {"q": "Which topological order does Kahn produce on ties?",
+                 "company": "Wipro", "evidence": "COMMON PATTERN"},
+            ],
+        ),
+    ),
+    T(
+        "adv-fenwick",
+        "Fenwick tree (Binary Indexed Tree)",
+        "advanced",
+        "Prefix sums with O(log n) point updates using the lowest set bit.",
+        "A Fenwick tree stores partial sums where index i covers a range determined by its lowest set bit. Update adds to i, i + lowbit(i), ...; prefix query subtracts lowbit, i - lowbit(i), ... Both are O(log n) with tiny constants and O(n) memory. It replaces an O(n) update in a prefix-sum array.",
+        ["update and query are O(log n)", "i & -i isolates the low bit", "range sum = prefix(r) - prefix(l)"],
+        ["Fenwick beats a segment tree for every operation", "The tree is sorted"],
+        ["Expect the lowbit explanation.", "Expect point-update vs range-update distinction."],
+        ["Running totals with corrections", "Count inversions"],
+        prereqs=["dsa-arrays"],
+        meta=M(
+            what="An array-backed tree that answers prefix aggregates and point updates in O(log n).",
+            why="A plain prefix array answers queries in O(1) but updates in O(n). Fenwick balances both at O(log n) with less code and memory than a segment tree.",
+            how="Keep tree[1..n]. update(i, delta): while i <= n: tree[i]+=delta; i += i & -i. query(i): total=0; while i>0: total+=tree[i]; i -= i & -i.",
+            mnemonic="Add upward by lowbit, read downward by lowbit.",
+            trace=[
+                ["array [3,2,-1,6]", "tree built", "[3,5,-1,10]"],
+                ["update index 2 by +2", "tree[2]+=2, tree[4]+=2", "[3,7,-1,12]"],
+                ["prefix(3)", "tree[3] + tree[2]", "-1 + 7 = 6"],
+            ],
+            implementations=[
+                {"language": "Python", "runs": "True",
+                 "code": "class Fenwick:\n    def __init__(self, values):\n        self.n = len(values)\n        self.tree = [0] * (self.n + 1)\n        for i, value in enumerate(values, start=1):\n            self.add(i, value)\n\n    def add(self, i, delta):\n        while i <= self.n:\n            self.tree[i] += delta\n            i += i & -i\n\n    def prefix(self, i):\n        total = 0\n        while i > 0:\n            total += self.tree[i]\n            i -= i & -i\n        return total"},
+                {"language": "C++", "runs": "False",
+                 "code": "struct Fenwick {\n    int n; std::vector<long long> t;\n    Fenwick(int n) : n(n), t(n + 1, 0) {}\n    void add(int i, long long v) { for (; i <= n; i += i & -i) t[i] += v; }\n    long long prefix(int i) { long long s = 0; for (; i > 0; i -= i & -i) s += t[i]; return s; }\n};"},
+                {"language": "Java", "runs": "False",
+                 "code": "class Fenwick {\n    int n; long[] t;\n    Fenwick(int n) { this.n = n; t = new long[n + 1]; }\n    void add(int i, long v) { for (; i <= n; i += i & -i) t[i] += v; }\n    long prefix(int i) { long s = 0; for (; i > 0; i -= i & -i) s += t[i]; return s; }\n}"},
+            ],
+            interview=[
+                {"q": "Count inversions with a Fenwick tree.",
+                 "company": "Amazon", "evidence": "COMMON PATTERN"},
+                {"q": "When do you need a segment tree instead?",
+                 "company": "Microsoft", "evidence": "COMMON PATTERN"},
+            ],
+        ),
+    ),
+    T(
+        "adv-segment-tree",
+        "Segment tree",
+        "advanced",
+        "Range queries and updates in O(log n) with a recursive tree.",
+        "Each node stores an aggregate for an interval and its children split the interval. Query combines O(log n) canonical nodes; update changes one leaf and recomputes ancestors. Lazy propagation extends it to range updates. It is more flexible than Fenwick (min, max, gcd, custom monoids).",
+        ["query and update are O(log n)", "nodes cover disjoint intervals", "lazy propagation for range updates"],
+        ["A segment tree is always faster than brute force for small n", "Range update without lazy is O(log n)"],
+        ["Expect the node invariant.", "Expect lazy propagation to be described."],
+        ["Range minimum queries", "Stock range statistics"],
+        prereqs=["adv-fenwick"],
+        meta=M(
+            what="A binary tree over array intervals where each node stores the aggregate of its range.",
+            why="Fenwick handles sums only. Segment trees handle any associative operation and support range updates with lazy tags.",
+            how="Build recursively: leaf = a[i], parent = combine(children). Query(l,r,node,lo,hi): no overlap -> identity; full cover -> node value; else combine both halves. Update descends to the leaf and recomputes.",
+            mnemonic="Split the range, combine the children; no overlap returns identity.",
+            trace=[
+                ["[5,2,9,1]", "leaves 5,2,9,1", "pairs: 7, 10"],
+                ["root", "17", "sum of all"],
+                ["query(1,3)", "2 + 9 + 1 = 12", "three canonical nodes"],
+            ],
+            implementations=[
+                {"language": "Python", "runs": "True",
+                 "code": "class SegmentTree:\n    def __init__(self, values):\n        self.n = len(values)\n        self.tree = [0] * (4 * self.n)\n        self._build(values, 1, 0, self.n - 1)\n\n    def _build(self, a, node, lo, hi):\n        if lo == hi:\n            self.tree[node] = a[lo]\n            return\n        mid = (lo + hi) // 2\n        self._build(a, 2 * node, lo, mid)\n        self._build(a, 2 * node + 1, mid + 1, hi)\n        self.tree[node] = self.tree[2 * node] + self.tree[2 * node + 1]\n\n    def query(self, left, right):\n        return self._query(1, 0, self.n - 1, left, right)\n\n    def _query(self, node, lo, hi, left, right):\n        if right < lo or hi < left:\n            return 0\n        if left <= lo and hi <= right:\n            return self.tree[node]\n        mid = (lo + hi) // 2\n        return self._query(2 * node, lo, mid, left, right) + self._query(2 * node + 1, mid + 1, hi, left, right)"},
+                {"language": "C++", "runs": "False",
+                 "code": "struct SegTree {\n    int n; std::vector<long long> t;\n    SegTree(const std::vector<int>& a) : n(a.size()), t(4 * n) { build(a, 1, 0, n - 1); }\n    void build(const std::vector<int>& a, int node, int lo, int hi) {\n        if (lo == hi) { t[node] = a[lo]; return; }\n        int mid = (lo + hi) / 2;\n        build(a, 2 * node, lo, mid); build(a, 2 * node + 1, mid + 1, hi);\n        t[node] = t[2 * node] + t[2 * node + 1];\n    }\n};"},
+                {"language": "Java", "runs": "False",
+                 "code": "class SegTree {\n    int n; long[] t;\n    SegTree(int[] a) { n = a.length; t = new long[4 * n]; build(a, 1, 0, n - 1); }\n    void build(int[] a, int node, int lo, int hi) {\n        if (lo == hi) { t[node] = a[lo]; return; }\n        int mid = (lo + hi) / 2;\n        build(a, 2 * node, lo, mid); build(a, 2 * node + 1, mid + 1, hi);\n        t[node] = t[2 * node] + t[2 * node + 1];\n    }\n}"},
+            ],
+            interview=[
+                {"q": "Range minimum query with point updates.",
+                 "company": "Amazon", "evidence": "COMMON PATTERN"},
+                {"q": "How does lazy propagation change the query?",
+                 "company": "Microsoft", "evidence": "COMMON PATTERN"},
+            ],
+        ),
+    ),
+    T(
+        "adv-kmp",
+        "KMP string matching",
+        "advanced",
+        "Linear-time substring search by never re-reading matched characters.",
+        "The naive search is O(n*m) because it restarts after every mismatch. KMP precomputes the longest proper prefix that is also a suffix (LPS) for the pattern, so on a mismatch it falls back to the longest border instead of starting over. Total O(n + m).",
+        ["LPS is the longest proper prefix-suffix", "on mismatch fall back to lps[j-1]", "O(n + m) total"],
+        ["KMP is only faster on large inputs", "The LPS table depends on the text"],
+        ["Expect the fallback to be explained.", "Expect the LPS construction."],
+        ["Log pattern search", "DNA sequence matching"],
+        prereqs=["dsa-strings"],
+        meta=M(
+            what="A substring search that uses a prefix-function table to avoid re-scanning the text.",
+            why="Naive matching repeats comparisons after each mismatch. The pattern's own border structure tells you how much is still valid.",
+            how="Build lps[i] = length of the longest proper prefix of pattern[0..i] that is also a suffix. Scan text with i and j: on match advance both; on mismatch j = lps[j-1] (or i++ if j==0).",
+            mnemonic="On mismatch, do not restart: fall back to the longest border.",
+            trace=[
+                ["pattern abab", "lps [0,0,1,2]", "abab has border ab"],
+                ["text ababcabab", "match at index 0", "j reaches 4"],
+                ["mismatch", "j = lps[3] = 2", "keep the 'ab'"],
+                ["continue", "match at index 5", "linear"],
+            ],
+            implementations=[
+                {"language": "Python", "runs": "True",
+                 "code": "def lps_table(pattern):\n    lps = [0] * len(pattern)\n    length = 0\n    i = 1\n    while i < len(pattern):\n        if pattern[i] == pattern[length]:\n            length += 1\n            lps[i] = length\n            i += 1\n        elif length:\n            length = lps[length - 1]\n        else:\n            lps[i] = 0\n            i += 1\n    return lps\n\ndef kmp_positions(text, pattern):\n    if not pattern:\n        return []\n    lps = lps_table(pattern)\n    out, j = [], 0\n    for i, ch in enumerate(text):\n        while j and ch != pattern[j]:\n            j = lps[j - 1]\n        if ch == pattern[j]:\n            j += 1\n        if j == len(pattern):\n            out.append(i - j + 1)\n            j = lps[j - 1]\n    return out"},
+                {"language": "C++", "runs": "False",
+                 "code": "std::vector<int> kmp(const std::string& text, const std::string& pat) {\n    if (pat.empty()) return {};\n    std::vector<int> lps(pat.size(), 0), out;\n    for (size_t i = 1, len = 0; i < pat.size();) {\n        if (pat[i] == pat[len]) lps[i++] = ++len;\n        else if (len) len = lps[len - 1];\n        else lps[i++] = 0;\n    }\n    for (size_t i = 0, j = 0; i < text.size(); ++i) {\n        while (j && text[i] != pat[j]) j = lps[j - 1];\n        if (text[i] == pat[j]) ++j;\n        if (j == pat.size()) { out.push_back((int)(i - j + 1)); j = lps[j - 1]; }\n    }\n    return out;\n}"},
+                {"language": "Java", "runs": "False",
+                 "code": "static List<Integer> kmp(String text, String pat) {\n    if (pat.isEmpty()) return List.of();\n    int[] lps = new int[pat.length()];\n    for (int i = 1, len = 0; i < pat.length();) {\n        if (pat.charAt(i) == pat.charAt(len)) lps[i++] = ++len;\n        else if (len > 0) len = lps[len - 1];\n        else lps[i++] = 0;\n    }\n    List<Integer> out = new ArrayList<>();\n    for (int i = 0, j = 0; i < text.length(); i++) {\n        while (j > 0 && text.charAt(i) != pat.charAt(j)) j = lps[j - 1];\n        if (text.charAt(i) == pat.charAt(j)) j++;\n        if (j == pat.length()) { out.add(i - j + 1); j = lps[j - 1]; }\n    }\n    return out;\n}"},
+            ],
+            interview=[
+                {"q": "Find the shortest repeating unit of a string.",
+                 "company": "Amazon", "evidence": "COMMON PATTERN"},
+                {"q": "How is the LPS table related to string borders?",
+                 "company": "Microsoft", "evidence": "COMMON PATTERN"},
+            ],
+        ),
+    ),
+]
