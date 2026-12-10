@@ -86,3 +86,27 @@ def test_aptitude_submission_is_graded(client, session):
     assert page.status_code == 200
     assert "50.0%" in page.text
     assert "Correct" in page.text and "Incorrect" in page.text
+
+
+def test_dsa_mock_interview_uses_dsa_topics_and_shows_hints(client, session):
+    from app.coach.models import InterviewSession
+
+    client.get("/coach/labs")
+    started = client.post(
+        "/coach/interview/start",
+        data={"format": "dsa_mock", "mode": "practice", "count": "2"},
+        follow_redirects=False,
+    )
+    assert started.status_code == 303
+
+    interview = session.scalar(
+        select(InterviewSession).order_by(InterviewSession.id.desc())
+    )
+    ids = [ref["id"] for ref in interview.question_ids if ref["source"] == "bank"]
+    assert ids
+    tracks = {session.get(QuestionBankItem, question_id).topic.track for question_id in ids}
+    assert tracks <= {"dsa", "advanced_dsa", "cs_fundamentals"}
+
+    page = client.get(started.headers["location"])
+    assert page.status_code == 200
+    assert "Need a hint" in page.text

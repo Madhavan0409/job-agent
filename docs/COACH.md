@@ -24,7 +24,7 @@ Ollama model. No paid API, no subscription, no telemetry.
 | **Skill gaps** | `/coach/gaps` | Skills stated in your stored job listings compared with your profile, ranked by demand and linked to authored topics. |
 | **Revision** | `/coach/revision` | SM-2 style spaced repetition. Grade 0–5 after each recall; the next interval is scheduled from your grade. |
 | **Practice** | `/coach/practice` | 50 runnable coding/SQL exercises with hidden-style tests, complexity notes and an interview narrative. |
-| **Interview** | `/coach/interview` | Timed-format mock interviews: one question at a time, scored immediately, finalised with a summary and weak-topic extraction. |
+| **Interview** | `/coach/interview` | Timed-format mock interviews: one question at a time, scored immediately, finalised with a summary and weak-topic extraction. Mock DSA uses the DSA, Advanced DSA and CS-fundamentals tracks, and every question has a hint ladder. |
 | **Company** | `/coach/company` | Evidence-classified company research: `VERIFIED`, `REPORTED`, `PREDICTED`, each with a source URL or an explicit "no source" label. |
 | **Weakness** | `/coach/weakness` | Open weak topics with the score that triggered them, sorted by severity. |
 | **Explain my mistake** | `/coach/mistakes` | Recent low-scoring answers and failed submissions with the specific missing points. |

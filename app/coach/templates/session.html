@@ -124,6 +124,15 @@
       <div class="callout" style="margin-bottom:12px">
         <strong>What the interviewer is testing:</strong> {{ question.interviewer_goal }}
       </div>
+      <details style="margin-bottom:12px">
+        <summary>Need a hint? (using one does not change your score)</summary>
+        <ol class="small" style="margin-top:8px; padding-left:18px">
+          {% if question.must_mention %}<li>Make sure you cover: {{ question.must_mention[0] }}</li>{% endif %}
+          {% if question.followups %}<li>Think about the follow-up: {{ question.followups[0] }}</li>{% endif %}
+          {% if question.common_wrong %}<li>Avoid this trap: {{ question.common_wrong[0] }}</li>{% endif %}
+          {% if question.interviewer_goal %}<li>The interviewer's goal: {{ question.interviewer_goal }}</li>{% endif %}
+        </ol>
+      </details>
       <form method="post" action="/coach/interview/{{ interview.id }}/answer">
         <textarea class="answer-box" name="answer" id="interview-answer"
                   placeholder="Answer as you would speak it: definition, mechanism, example, limitation."></textarea>

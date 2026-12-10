@@ -114,7 +114,7 @@ job the agent discovered can become a preparation plan without any copy-paste.
 - **Runnable practice**: 50 coding/SQL/Java exercises executed in a child process
   (20 s timeout, in-memory SQLite for SQL, blocked system imports), with edge
   cases, complexity, an improved solution and a spoken narrative.
-- **Mock interviews** in 13 formats (including Applied scenario), plus a 15-question timed mock test.
+- **Mock interviews** in 14 formats (including Applied scenario and Mock DSA), plus a 15-question timed mock test. Every interview question has a collapsible hint ladder.
   Weak answers open weak-topic rows and schedule spaced revision (SM-2).
 - **Company research** classified `VERIFIED` / `REPORTED` / `PREDICTED`, each
   with a source URL or an explicit "no source" label. Predicted questions come

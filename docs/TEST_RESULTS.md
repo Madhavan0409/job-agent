@@ -20,7 +20,7 @@ python -m pytest -q
 ```
 
 ```text
-339 passed, 13 warnings in 774.10s (0:12:54)
+340 passed, 13 warnings in 699.21s (0:11:39)
 ```
 
 The 13 warnings are a `langsmith` deprecation notice from the installed LangChain dependency, not from this project.
@@ -63,7 +63,7 @@ The 13 warnings are a `langsmith` deprecation notice from the installed LangChai
 | `tests/test_coach_api.py` | 9 | Every coach page renders; topic answer form returns rubric feedback; coding run returns test results; interview and company flows over HTTP; JSON endpoints; 404s. |
 | `tests/test_coach_prep.py` | 10 | Company+role prep maps AI roles to GenAI concepts; identical concepts for the same role at another company; every generated question is PREDICTED with a non-empty answer; only pasted text becomes REPORTED; no VERIFIED claim without a fetched page; uncovered skills are gaps, not invented lessons; repeating a prep creates no duplicates; platform search links are generated without scraping; the latest plan renders over HTTP. |
 | `tests/test_coach_scenarios.py` | 4 | The Scenario Lab list and detail pages render; submitting an answer returns rubric feedback and the model answer; an unknown scenario is a 404; the Applied scenario interview format selects only `scenario_lab` questions. |
-| `tests/test_coach_labs.py` | 6 | DSA labs have what/why/how, a mnemonic, a trace and Python + C++ + Java implementations with evidence-labelled prompts; aptitude questions have four options and a valid answer; the Labs page and DSA topic page render; a 5-of-10 aptitude submission grades to 50.0% with explanations; the verbal bank has valid options and its test page renders. |
+| `tests/test_coach_labs.py` | 7 | DSA labs have what/why/how, a mnemonic, a trace and Python + C++ + Java implementations with evidence-labelled prompts; aptitude questions have four options and a valid answer; the Labs page and DSA topic page render; a 5-of-10 aptitude submission grades to 50.0% with explanations; the verbal bank has valid options and its test page renders; the mock DSA interview selects only DSA-family questions and shows the hint ladder. |
 | `tests/test_coach_gaps.py` | 2 | Skill gaps count only disclosed requirements, rank RAG across two jobs, mark Python as covered, link authored topics and ignore listings with no requirements; the gaps page renders. |
 | `tests/test_integrations.py` | 14 | Every requested portal is registered with a valid, permitted status; login-gated portals are never marked available; PKCE/state/read-only OAuth URL and refusal without a client id; token exchange success and HTTP failure; token stored outside the repo and deleted; interview, rejection and unknown emails parsed without invented fields; a scan shows a review list without saving; saving selected emails; disconnect; the integrations page. |
 | `tests/test_websearch.py` | 5 | Unconfigured SearXNG is reported, not claimed; queries cover Bengaluru and remote India; search results are parsed; ATS boards from results are fetched; a search failure is reported. |

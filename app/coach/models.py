@@ -604,4 +604,11 @@ INTERVIEW_FORMATS: dict[str, dict[str, Any]] = {
         "minutes": 40,
         "kinds": ["scenario_lab"],
     },
+    "dsa_mock": {
+        "label": "Mock DSA interview",
+        "tracks": ["dsa", "advanced_dsa", "cs_fundamentals"],
+        "difficulty": "intermediate",
+        "questions": 3,
+        "minutes": 45,
+    },
 }
