@@ -20,7 +20,7 @@ python -m pytest -q
 ```
 
 ```text
-327 passed, 13 warnings in 810.95s (0:13:30)
+333 passed, 13 warnings in 9824.58s (2:43:44)
 ```
 
 The 13 warnings are a `langsmith` deprecation notice from the installed LangChain dependency, not from this project.
@@ -53,9 +53,9 @@ The 13 warnings are a `langsmith` deprecation notice from the installed LangChai
 
 | File | Tests | What is asserted |
 |---|---:|---|
-| `tests/test_coach_content.py` | 39 | 436 topics / 6,533 questions / 42 exercises validate; every topic has three answer levels; slugs unique; tracks consistent; the prerequisite graph is closed and acyclic; generated questions are labelled and grounded; 2,000+ scenarios are labelled, complete and unique; every track has scenarios. |
+| `tests/test_coach_content.py` | 39 | 436 topics / 6,533 questions / 48 exercises validate; every topic has three answer levels; slugs unique; tracks consistent; the prerequisite graph is closed and acyclic; generated questions are labelled and grounded; 2,000+ scenarios are labelled, complete and unique; every track has scenarios. |
 | `tests/test_coach_evaluation.py` | 11 | Weights sum to 1.0; strong answer scores ≥ 75; thin answer capped at 25; keyword stuffing capped; negated wrong claims are not penalised; LLM cannot lift a capped score. |
-| `tests/test_coach_coding.py` | 50 | Python, SQL and static harnesses; blocked imports/`eval`/`open`; wrong answers fail; per-case results; in-memory SQL with write statements rejected; retrieval, recall@k, embedding normalisation, attention, prompt budgeting, BM25, RRF, JSON parsing, PII redaction, memory trimming, softmax, cross-entropy, MLP forward, TF-IDF, bigram smoothing and edit distance reference solutions all pass. |
+| `tests/test_coach_coding.py` | 56 | Python, SQL and static harnesses; blocked imports/`eval`/`open`; wrong answers fail; per-case results; in-memory SQL with write statements rejected; retrieval, recall@k, embedding normalisation, attention, prompt budgeting, BM25, RRF, JSON parsing, PII redaction, memory trimming, softmax, cross-entropy, MLP forward, TF-IDF, bigram smoothing and edit distance reference solutions all pass. |
 | `tests/test_coach_interview.py` | 8 | Start/answer/finalise state machine; scores and dimensions persisted; weak topics and revisions created; no answers accepted after completion. |
 | `tests/test_coach_company.py` | 9 | Private/loopback/file URLs refused; JD-only research yields `PREDICTED` only; reported experiences labelled and sourced; upsert, not duplicate. |
 | `tests/test_coach_integration.py` | 7 | Skill extraction and topic mapping; a discovered job is **not** an interview; `interview_scheduled` creates the plan and revisions; plan progress follows knowledge scores. |

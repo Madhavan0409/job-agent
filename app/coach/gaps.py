@@ -92,11 +92,14 @@ def skill_gap_report(
 
     missing = [item for item in items if not item["covered"]]
     covered = [item for item in items if item["covered"]]
+    uncovered = [item for item in items if not item["topics"]]
     return {
         "jobs_scanned": len(jobs),
         "skills_seen": len(required),
         "missing": missing[:limit],
         "covered": covered[:limit],
+        "uncovered": uncovered[:200],
         "missing_total": len(missing),
         "covered_total": len(covered),
+        "uncovered_total": len(uncovered),
     }

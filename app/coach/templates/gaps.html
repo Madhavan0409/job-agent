@@ -73,4 +73,28 @@
     <p class="muted small">Counts come from the requirements extracted from each listing, not from a company's official bar.</p>
   </div>
 </div>
+
+<div class="card" style="margin-top:16px">
+  <h2>Not authored yet ({{ report.uncovered_total }})</h2>
+  <p class="muted small">Skills that companies ask for but the curriculum has no topic for. They are listed honestly as gaps, not filled with invented lessons.</p>
+  {% if report.uncovered %}
+  <table class="table">
+    <thead><tr><th>Skill</th><th>Jobs asking</th><th>Example employers</th></tr></thead>
+    <tbody>
+      {% for item in report.uncovered %}
+      <tr>
+        <td><strong>{{ item.skill }}</strong></td>
+        <td class="small">{{ item.jobs }}</td>
+        <td class="muted small">{{ item.companies|join(', ') if item.companies else 'Not disclosed' }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% if report.uncovered_total > report.uncovered|length %}
+  <p class="muted small">Showing {{ report.uncovered|length }} of {{ report.uncovered_total }}.</p>
+  {% endif %}
+  {% else %}
+  <div class="empty">Every stated skill maps to at least one authored topic.</div>
+  {% endif %}
+</div>
 {% endblock %}

@@ -15,6 +15,7 @@ def test_skill_gap_report_counts_only_disclosed_skills(session):
         [
             {"required_skills": ["RAG", "Python"], "preferred_skills": ["Docker"]},
             {"required_skills": ["RAG", "Kubernetes"]},
+            {"required_skills": ["Quantum widgets"]},
             {},
         ]
     ):
@@ -40,8 +41,10 @@ def test_skill_gap_report_counts_only_disclosed_skills(session):
     assert missing["RAG"]["topics"]
     assert "Python" in covered
     assert "Kubernetes" in missing
+    # A skill with no authored topic is listed as uncovered, never invented.
+    assert "Quantum widgets" in {item["skill"] for item in report["uncovered"]}
     # A listing with no requirements contributes nothing.
-    assert report["jobs_scanned"] == 3
+    assert report["jobs_scanned"] == 4
 
 
 def test_gaps_page_renders(client):
