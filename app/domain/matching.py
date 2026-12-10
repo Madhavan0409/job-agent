@@ -110,6 +110,7 @@ def run_matching(
     use_llm: bool = False,
     limit: int | None = None,
     only_job_ids: list[int] | None = None,
+    commit_every: int = 0,
 ) -> dict[str, Any]:
     settings = settings or get_settings()
     prefs = settings.preferences
@@ -160,6 +161,10 @@ def run_matching(
             stats["not_eligible"] += 1
         else:
             stats["potentially_eligible"] += 1
+        if commit_every and stats["scored"] % commit_every == 0:
+            # Release the SQLite write lock during long scoring runs so the
+            # dashboard can still save approvals and applications.
+            session.commit()
 
     stats["llm_calls"] = llm.calls if llm else 0
     log.info("Matching: %s", stats)

@@ -225,6 +225,7 @@ def run_daily(session: Session, settings: Settings | None = None, options: RunOp
             settings,
             use_llm=options.use_llm,
             only_job_ids=options.job_ids or None,
+            commit_every=100,
         )
         session.commit()
 
