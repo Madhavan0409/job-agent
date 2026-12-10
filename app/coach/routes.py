@@ -1429,3 +1429,13 @@ async def aptitude_submit(request: Request, session: Session = Depends(get_sessi
         ids=",".join(str(q.id) for q in questions),
     )
     return render(request, "aptitude_quiz.html", ctx)
+
+
+@router.get("/gaps")
+def gaps_page(request: Request, session: Session = Depends(get_session)):
+    from app.coach.gaps import skill_gap_report
+
+    profile = _profile(session)
+    report = skill_gap_report(session, profile)
+    ctx = _ctx(session, request, profile=profile, report=report)
+    return render(request, "gaps.html", ctx)

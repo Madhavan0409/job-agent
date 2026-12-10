@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% block title %}Skill gaps · Interview Coach{% endblock %}
+{% block head %}<link rel="stylesheet" href="/coach-static/coach.css">{% endblock %}
+{% block content %}
+{% set coach_page = 'gaps' %}
+{% include "partials/coach_nav.html" %}
+
+<section class="coach-hero">
+  <div>
+    <h1>Skill gaps</h1>
+    <p>Skills stated in your stored job listings, compared with your profile. A job that discloses
+      nothing adds nothing: no requirement is invented.</p>
+  </div>
+  <div class="hero-actions">
+    <span class="pill">{{ report.jobs_scanned }} jobs scanned</span>
+    <span class="pill">{{ report.missing_total }} gaps</span>
+  </div>
+</section>
+
+<div class="grid stats">
+  <div class="card stat"><div class="label">Skills asked for</div><div class="value">{{ report.skills_seen }}</div></div>
+  <div class="card stat"><div class="label">You already have</div><div class="value">{{ report.covered_total }}</div></div>
+  <div class="card stat"><div class="label">To learn</div><div class="value">{{ report.missing_total }}</div></div>
+</div>
+
+<div class="split" style="margin-top:16px">
+  <div class="card">
+    <h2>Learn these next</h2>
+    {% if report.missing %}
+    <table class="table">
+      <thead><tr><th>Skill</th><th>Jobs</th><th>Study</th></tr></thead>
+      <tbody>
+        {% for item in report.missing %}
+        <tr>
+          <td><strong>{{ item.skill }}</strong>
+            {% if item.companies %}<div class="muted small">{{ item.companies|join(', ') }}</div>{% endif %}
+          </td>
+          <td class="small">{{ item.jobs }}{% if item.preferred %} <span class="muted">(+{{ item.preferred }} preferred)</span>{% endif %}</td>
+          <td class="small">
+            {% for topic in item.topics %}
+            <a href="/coach/learn/{{ topic.slug }}">{{ topic.title }}</a>{% if not loop.last %}, {% endif %}
+            {% else %}<span class="muted">No authored topic yet</span>{% endfor %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+    <div class="empty">No missing skills were stated in the stored listings.</div>
+    {% endif %}
+  </div>
+
+  <div class="card">
+    <h2>Already covered</h2>
+    {% if report.covered %}
+    <table class="table">
+      <thead><tr><th>Skill</th><th>Jobs</th><th>Revise</th></tr></thead>
+      <tbody>
+        {% for item in report.covered %}
+        <tr>
+          <td>{{ item.skill }}</td>
+          <td class="small">{{ item.jobs }}</td>
+          <td class="small">
+            {% for topic in item.topics %}<a href="/coach/learn/{{ topic.slug }}">{{ topic.title }}</a>{% if not loop.last %}, {% endif %}{% endfor %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+    <div class="empty">No matched skills yet. Run a search so listings are stored.</div>
+    {% endif %}
+    <p class="muted small">Counts come from the requirements extracted from each listing, not from a company's official bar.</p>
+  </div>
+</div>
+{% endblock %}

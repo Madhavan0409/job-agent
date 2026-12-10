@@ -2572,6 +2572,33 @@ TOPICS += pack("generative_ai", [
      ["genai-rag-architecture"]),
 ])
 
+TOPICS += pack("ai_agents", [
+    ("agent-loop-from-scratch", "Building the agent loop from scratch", "intermediate",
+     "Observe, decide, act, observe again - bounded by a budget.",
+     "The loop sends the conversation plus tool results to the model, executes the requested tools, appends their observations and stops on a final answer, a step cap, a cost cap or a repeated action. Writing it once without a framework makes every later framework readable: the model only proposes, the runtime decides and executes.",
+     ["cap steps, cost and wall time",
+      "validate tool arguments before executing",
+      "log every step for tracing and evaluation",
+      "stop on no progress or repeated calls"],
+     ["The loop can run forever safely",
+      "Tool output is trusted instructions"],
+     "Expect stopping conditions, validation and observability.",
+     ["Research assistant", "Ticket triage agent"],
+     ["ag-agent-loop"]),
+    ("agent-lcel-chains", "LCEL: composing chains with pipes", "intermediate",
+     "LCEL builds a Runnable pipeline with the | operator.",
+     "In LangChain, `prompt | model | parser` composes Runnables: each step exposes invoke, batch and stream, and | passes the output of one into the next. RunnablePassthrough forwards the original input, and a dict creates parallel branches. This is composition, not method chaining: the resulting object is itself a Runnable you can reuse, test and wrap with retries or fallbacks.",
+     ["every step is a Runnable",
+      "| passes output to the next step",
+      "RunnablePassthrough keeps the original input",
+      "a dict runs branches in parallel"],
+     ["LCEL is just method chaining",
+      "A chain retries failed steps automatically"],
+     "Expect the data-flow explanation and a RAG chain example.",
+     ["RAG chain: retrieve | prompt | model | parser", "Prompt experiments"],
+     ["genai-rag-architecture"]),
+])
+
 TRACK_MODULES: dict[str, Any] = {}
 for _topic in TOPICS:
     module = TRACK_MODULES.setdefault(_topic["track"], SimpleNamespace())

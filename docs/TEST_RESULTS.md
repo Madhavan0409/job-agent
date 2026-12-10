@@ -20,7 +20,7 @@ python -m pytest -q
 ```
 
 ```text
-322 passed, 13 warnings in 536.19s (0:08:56)
+327 passed, 13 warnings in 810.95s (0:13:30)
 ```
 
 The 13 warnings are a `langsmith` deprecation notice from the installed LangChain dependency, not from this project.
@@ -53,9 +53,9 @@ The 13 warnings are a `langsmith` deprecation notice from the installed LangChai
 
 | File | Tests | What is asserted |
 |---|---:|---|
-| `tests/test_coach_content.py` | 39 | 434 topics / 6,505 questions / 39 exercises validate; every topic has three answer levels; slugs unique; tracks consistent; the prerequisite graph is closed and acyclic; generated questions are labelled and grounded; 2,000+ scenarios are labelled, complete and unique; every track has scenarios. |
+| `tests/test_coach_content.py` | 39 | 436 topics / 6,533 questions / 42 exercises validate; every topic has three answer levels; slugs unique; tracks consistent; the prerequisite graph is closed and acyclic; generated questions are labelled and grounded; 2,000+ scenarios are labelled, complete and unique; every track has scenarios. |
 | `tests/test_coach_evaluation.py` | 11 | Weights sum to 1.0; strong answer scores ≥ 75; thin answer capped at 25; keyword stuffing capped; negated wrong claims are not penalised; LLM cannot lift a capped score. |
-| `tests/test_coach_coding.py` | 43 | Python, SQL and static harnesses; blocked imports/`eval`/`open`; wrong answers fail; per-case results; in-memory SQL with write statements rejected; retrieval, recall@k, embedding normalisation, attention, prompt budgeting, BM25, RRF, JSON parsing, PII redaction, memory trimming, softmax, cross-entropy, MLP forward, TF-IDF, bigram smoothing and edit distance reference solutions all pass. |
+| `tests/test_coach_coding.py` | 50 | Python, SQL and static harnesses; blocked imports/`eval`/`open`; wrong answers fail; per-case results; in-memory SQL with write statements rejected; retrieval, recall@k, embedding normalisation, attention, prompt budgeting, BM25, RRF, JSON parsing, PII redaction, memory trimming, softmax, cross-entropy, MLP forward, TF-IDF, bigram smoothing and edit distance reference solutions all pass. |
 | `tests/test_coach_interview.py` | 8 | Start/answer/finalise state machine; scores and dimensions persisted; weak topics and revisions created; no answers accepted after completion. |
 | `tests/test_coach_company.py` | 9 | Private/loopback/file URLs refused; JD-only research yields `PREDICTED` only; reported experiences labelled and sourced; upsert, not duplicate. |
 | `tests/test_coach_integration.py` | 7 | Skill extraction and topic mapping; a discovered job is **not** an interview; `interview_scheduled` creates the plan and revisions; plan progress follows knowledge scores. |
@@ -64,6 +64,7 @@ The 13 warnings are a `langsmith` deprecation notice from the installed LangChai
 | `tests/test_coach_prep.py` | 10 | Company+role prep maps AI roles to GenAI concepts; identical concepts for the same role at another company; every generated question is PREDICTED with a non-empty answer; only pasted text becomes REPORTED; no VERIFIED claim without a fetched page; uncovered skills are gaps, not invented lessons; repeating a prep creates no duplicates; platform search links are generated without scraping; the latest plan renders over HTTP. |
 | `tests/test_coach_scenarios.py` | 4 | The Scenario Lab list and detail pages render; submitting an answer returns rubric feedback and the model answer; an unknown scenario is a 404; the Applied scenario interview format selects only `scenario_lab` questions. |
 | `tests/test_coach_labs.py` | 5 | DSA labs have what/why/how, a mnemonic, a trace and Python + C++ + Java implementations with evidence-labelled prompts; aptitude questions have four options and a valid answer; the Labs page and DSA topic page render; a 5-of-10 aptitude submission grades to 50.0% with explanations. |
+| `tests/test_coach_gaps.py` | 2 | Skill gaps count only disclosed requirements, rank RAG across two jobs, mark Python as covered, link authored topics and ignore listings with no requirements; the gaps page renders. |
 | `tests/test_integrations.py` | 14 | Every requested portal is registered with a valid, permitted status; login-gated portals are never marked available; PKCE/state/read-only OAuth URL and refusal without a client id; token exchange success and HTTP failure; token stored outside the repo and deleted; interview, rejection and unknown emails parsed without invented fields; a scan shows a review list without saving; saving selected emails; disconnect; the integrations page. |
 | `tests/test_websearch.py` | 5 | Unconfigured SearXNG is reported, not claimed; queries cover Bengaluru and remote India; search results are parsed; ATS boards from results are fetched; a search failure is reported. |
 | `tests/test_telegram.py` | 4 | Unconfigured Telegram is skipped; a message is sent once per key; HTTP errors are not reported as sent; new-job alerts use the vacancy URL as the dedupe key. |
