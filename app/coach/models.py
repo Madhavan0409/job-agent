@@ -501,6 +501,7 @@ TRACKS: dict[str, str] = {
     "embedded": "Embedded Systems",
     "dsa": "DSA",
     "advanced_dsa": "Advanced DSA",
+    "math_stats": "Mathematics & Statistics",
     "aptitude": "Aptitude",
     "verbal": "Verbal Ability",
 }

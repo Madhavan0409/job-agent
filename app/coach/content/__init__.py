@@ -23,6 +23,7 @@ from app.coach.content import (
     extended,
     generative_ai,
     machine_learning,
+    math_stats,
     projects,
     python,
     scenarios,
@@ -43,7 +44,12 @@ AUTHORED_MODULES = {
     "verbal": verbal,
 }
 
-TRACK_MODULES: dict[str, Any] = {**AUTHORED_MODULES, "dsa": dsa, "advanced_dsa": advanced_dsa}
+TRACK_MODULES: dict[str, Any] = {
+    **AUTHORED_MODULES,
+    "dsa": dsa,
+    "advanced_dsa": advanced_dsa,
+    "math_stats": math_stats,
+}
 for _track, _module in extended.TRACK_MODULES.items():
     if _track in TRACK_MODULES:
         # Extend an authored track instead of replacing its module.

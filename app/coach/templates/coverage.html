@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block title %}AI Engineer roadmap coverage · Interview Coach{% endblock %}
+{% block head %}<link rel="stylesheet" href="/coach-static/coach.css">{% endblock %}
+{% block content %}
+{% set coach_page = 'labs' %}
+{% include "partials/coach_nav.html" %}
+
+<section class="coach-hero">
+  <div>
+    <h1>AI Engineer roadmap coverage</h1>
+    <p>Every roadmap item is matched against a real authored topic or listed as planned.
+      Nothing is marked covered without a topic behind it.</p>
+  </div>
+  <div class="hero-actions">
+    <div class="pill accent">{{ report.percent }}% covered</div>
+    <div class="pill">{{ report.authored }} / {{ report.total }}</div>
+  </div>
+</section>
+
+<div class="grid stats">
+  <div class="card stat"><div class="label">Authored</div><div class="value">{{ report.authored }}</div></div>
+  <div class="card stat"><div class="label">Planned</div><div class="value">{{ report.planned }}</div></div>
+  <div class="card stat"><div class="label">Roadmap items</div><div class="value">{{ report.total }}</div></div>
+</div>
+
+{% for section in report.sections %}
+<details class="card" style="margin-top:12px" {{ 'open' if loop.first }}>
+  <summary>
+    <strong>{{ section.name }}</strong>
+    <span class="pill {{ 'good' if section.authored == section.total else '' }}">{{ section.authored }} / {{ section.total }}</span>
+  </summary>
+  <table class="table" style="margin-top:10px">
+    <tbody>
+      {% for row in section["items"] %}
+      <tr>
+        <td style="width:28px">{% if row.status == 'AUTHORED' %}<span class="chip good">✓</span>{% else %}<span class="chip muted">·</span>{% endif %}</td>
+        <td>{{ row.item }}</td>
+        <td class="small">
+          {% if row.status == 'AUTHORED' %}
+          <a href="/coach/learn/{{ row.topic_slug }}">{{ row.topic_title }}</a>
+          <span class="muted">· {{ row.track|track_label }}</span>
+          {% else %}<span class="muted">Planned</span>{% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</details>
+{% endfor %}
+{% endblock %}

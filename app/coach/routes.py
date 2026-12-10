@@ -1510,3 +1510,13 @@ def gaps_page(request: Request, session: Session = Depends(get_session)):
     report = skill_gap_report(session, candidate)
     ctx = _ctx(session, request, profile=profile, report=report)
     return render(request, "gaps.html", ctx)
+
+
+@router.get("/coverage")
+def coverage_page(request: Request, session: Session = Depends(get_session)):
+    from app.coach.coverage import coverage_report
+
+    profile = _profile(session)
+    report = coverage_report(TOPICS)
+    ctx = _ctx(session, request, profile=profile, report=report)
+    return render(request, "coverage.html", ctx)
