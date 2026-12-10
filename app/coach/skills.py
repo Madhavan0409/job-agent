@@ -107,8 +107,15 @@ def extract_skills(text: str, limit: int = 30) -> list[str]:
     return [name for name, _ in found][:limit]
 
 
-def topics_for_skills(session: Session, skills: list[str]) -> list[CurriculumTopic]:
-    topics = session.scalars(select(CurriculumTopic).order_by(CurriculumTopic.order_index)).all()
+def topics_for_skills(
+    session: Session,
+    skills: list[str],
+    topics: list[CurriculumTopic] | None = None,
+) -> list[CurriculumTopic]:
+    if topics is None:
+        topics = session.scalars(
+            select(CurriculumTopic).order_by(CurriculumTopic.order_index)
+        ).all()
     scored: list[tuple[int, CurriculumTopic]] = []
     lowered_skills = [s.lower() for s in skills]
     for topic in topics:
