@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import threading
 import time
 from datetime import date, timedelta
 from pathlib import Path
@@ -52,6 +53,7 @@ from app.db.models import DiscoveredJob, JobApplication
 from app.domain.llm import OllamaClient
 
 router = APIRouter(prefix="/coach")
+_seed_lock = threading.Lock()
 COACH_TEMPLATES = Path(__file__).parent / "templates"
 API_TEMPLATES = Path(__file__).parent.parent / "api" / "templates"
 templates = Jinja2Templates(directory=[str(COACH_TEMPLATES), str(API_TEMPLATES)])
@@ -147,18 +149,26 @@ def _ensure_content(session: Session) -> None:
     wasteful, so it only runs when the stored topic or question count differs
     from the shipped content (for example after this release added tracks).
     Use ``python -m app.coach.cli seed`` after editing existing content.
+
+    A lock plus a re-check prevents two concurrent requests from seeding at
+    the same time and colliding on unique slugs.
     """
     from app.coach.content import EXERCISES, QUESTIONS, TOPICS
 
-    topic_count = session.scalar(select(func.count(CurriculumTopic.id))) or 0
-    question_count = session.scalar(select(func.count(QuestionBankItem.id))) or 0
-    exercise_count = session.scalar(select(func.count(CodingExercise.id))) or 0
-    if (
-        topic_count != len(TOPICS)
-        or question_count != len(QUESTIONS)
-        or exercise_count != len(EXERCISES)
-    ):
-        seed_all(session)
+    def out_of_sync() -> bool:
+        topic_count = session.scalar(select(func.count(CurriculumTopic.id))) or 0
+        question_count = session.scalar(select(func.count(QuestionBankItem.id))) or 0
+        exercise_count = session.scalar(select(func.count(CodingExercise.id))) or 0
+        return (
+            topic_count != len(TOPICS)
+            or question_count != len(QUESTIONS)
+            or exercise_count != len(EXERCISES)
+        )
+
+    if out_of_sync():
+        with _seed_lock:
+            if out_of_sync():
+                seed_all(session)
     session.commit()
 
 
