@@ -8,6 +8,7 @@ from typing import Iterator
 
 from sqlalchemy import create_engine, event, text
 from sqlalchemy.orm import Session, sessionmaker
+from sqlalchemy.pool import NullPool
 
 from app.config import get_settings
 from app.db.models import Base
@@ -17,12 +18,18 @@ log = logging.getLogger(__name__)
 _settings = get_settings()
 
 connect_args = {"check_same_thread": False} if _settings.db_url.startswith("sqlite") else {}
-engine = create_engine(
-    _settings.db_url,
-    connect_args=connect_args,
-    pool_pre_ping=True,
-    future=True,
-)
+_engine_kwargs: dict = {
+    "connect_args": connect_args,
+    "pool_pre_ping": True,
+    "future": True,
+}
+if _settings.db_url.startswith("sqlite"):
+    # A local SQLite app runs several background workers (daily pipeline,
+    # search runs, dashboard requests). A fixed pool of 15 eventually runs
+    # out and every later request times out; SQLite connections are cheap,
+    # so open one per session instead.
+    _engine_kwargs["poolclass"] = NullPool
+engine = create_engine(_settings.db_url, **_engine_kwargs)
 
 if _settings.db_url.startswith("sqlite"):
 
