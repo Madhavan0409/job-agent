@@ -87,18 +87,18 @@ job the agent discovered can become a preparation plan without any copy-paste.
 
 ![Coach dashboard](docs/screenshots/coach-dashboard.png)
 
-- **530 authored topics across 37 tracks** (languages, CS fundamentals,
+- **538 authored topics across 37 tracks** (languages, CS fundamentals,
   frontend, mobile, data, ML, deep learning, NLP, computer vision, GenAI,
   agents, data engineering, cloud/DevOps, security, system design, testing,
   behavioural/HR). Each topic has an explanation,
   key points, interviewer expectations, common misconceptions, three answer
   levels (simple / interview-ready / advanced) and follow-ups.
-- **7,930 questions**: 48 hand-written bank questions, nine grounded study
+- **8,042 questions**: 48 hand-written bank questions, nine grounded study
   variants per topic (define, checklist, misconception, scenario, expectation,
-  failure modes, compare, debug, prerequisite link), and 2,972 applied
+  failure modes, compare, debug, prerequisite link), and 3,012 applied
   Scenario Lab items. Each has three answer levels, must-mention points and
   follow-ups.
-- **Scenario Lab**: 2,972 applied, multi-constraint problems (incidents,
+- **Scenario Lab**: 3,012 applied, multi-constraint problems (incidents,
   designs, trade-offs, stakeholder explanations, verification plans, track
   capstones, plus hand-written anchors) with rubric points, model answers and
   follow-ups. An **Applied scenario interview** format uses them in mocks.

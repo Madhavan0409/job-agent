@@ -215,10 +215,11 @@ def _match(item: str, topics: list[dict[str, Any]]) -> dict[str, Any] | None:
     for topic in topics:
         title_tokens = _tokens(topic["title"])
         haystack = _tokens(
-            f"{topic['title']} {topic['summary']} {topic['track'].replace('_', ' ')}"
+            f"{topic['title']} {topic['summary']} {' '.join(topic['key_points'])} "
+            f"{topic['track'].replace('_', ' ')}"
         )
         if len(meaningful) == 1 and not any(
-            _token_match(meaningful[0], other) for other in title_tokens
+            _token_match(meaningful[0], other) for other in haystack
         ):
             continue
         hits = sum(
