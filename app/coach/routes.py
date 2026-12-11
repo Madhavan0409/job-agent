@@ -1520,3 +1520,58 @@ def coverage_page(request: Request, session: Session = Depends(get_session)):
     report = coverage_report(TOPICS)
     ctx = _ctx(session, request, profile=profile, report=report)
     return render(request, "coverage.html", ctx)
+
+
+@router.get("/labs/reasoning")
+def reasoning_quiz(request: Request, session: Session = Depends(get_session)):
+    profile = _profile(session)
+    questions = _aptitude_set(session, kind="logical_reasoning")
+    ctx = _ctx(
+        session,
+        request,
+        profile=profile,
+        questions=questions,
+        results=None,
+        score=None,
+        ids=",".join(str(q.id) for q in questions),
+        kind="logical_reasoning",
+        quiz_title="Logical reasoning test",
+    )
+    return render(request, "aptitude_quiz.html", ctx)
+
+
+@router.post("/labs/reasoning")
+async def reasoning_submit(request: Request, session: Session = Depends(get_session)):
+    profile = _profile(session)
+    form = await request.form()
+    ids = [int(part) for part in str(form.get("ids", "")).split(",") if part.strip().isdigit()]
+    questions = [q for q in (session.get(QuestionBankItem, qid) for qid in ids) if q is not None]
+    results = []
+    correct = 0
+    for question in questions:
+        chosen = form.get(f"q_{question.id}")
+        chosen_index = int(chosen) if str(chosen or "").isdigit() else None
+        options = question.options or []
+        is_correct = chosen_index is not None and chosen_index == question.correct_index
+        correct += int(is_correct)
+        results.append(
+            {
+                "question": question,
+                "chosen": options[chosen_index] if chosen_index is not None and chosen_index < len(options) else "Not answered",
+                "correct": options[question.correct_index] if question.correct_index is not None and question.correct_index < len(options) else "",
+                "is_correct": is_correct,
+            }
+        )
+    score = round(100 * correct / len(questions), 1) if questions else 0.0
+    ctx = _ctx(
+        session,
+        request,
+        profile=profile,
+        questions=questions,
+        results=results,
+        score=score,
+        ids=",".join(str(q.id) for q in questions),
+        kind="logical_reasoning",
+        quiz_title="Logical reasoning test",
+    )
+    return render(request, "aptitude_quiz.html", ctx)

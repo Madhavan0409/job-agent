@@ -508,6 +508,7 @@ TRACKS: dict[str, str] = {
     "speech_audio": "Speech & Audio",
     "professional_skills": "Professional Skills",
     "aptitude": "Aptitude",
+    "logical_reasoning": "Logical Reasoning",
     "verbal": "Verbal Ability",
 }
 

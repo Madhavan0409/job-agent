@@ -110,3 +110,18 @@ def test_dsa_mock_interview_uses_dsa_topics_and_shows_hints(client, session):
     page = client.get(started.headers["location"])
     assert page.status_code == 200
     assert "Need a hint" in page.text
+
+
+def test_logical_reasoning_bank_and_quiz(client):
+    from app.coach.content import QUESTIONS
+
+    reasoning = [q for q in QUESTIONS if q["kind"] == "logical_reasoning"]
+    assert len(reasoning) >= 25
+    for question in reasoning:
+        assert len(question["options"]) == 4
+        assert 0 <= question["correct_index"] < 4
+        assert question["options"][question["correct_index"]] in question["interview_answer"]
+
+    page = client.get("/coach/labs/reasoning")
+    assert page.status_code == 200
+    assert "Logical reasoning test" in page.text

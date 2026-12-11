@@ -22,6 +22,7 @@ from app.coach.content import (
     dsa,
     extended,
     generative_ai,
+    logical_reasoning,
     machine_learning,
     math_stats,
     projects,
@@ -42,6 +43,7 @@ AUTHORED_MODULES = {
     "projects": projects,
     "aptitude": aptitude,
     "verbal": verbal,
+    "logical_reasoning": logical_reasoning,
 }
 
 TRACK_MODULES: dict[str, Any] = {
