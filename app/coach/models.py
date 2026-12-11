@@ -502,6 +502,9 @@ TRACKS: dict[str, str] = {
     "dsa": "DSA",
     "advanced_dsa": "Advanced DSA",
     "math_stats": "Mathematics & Statistics",
+    "multimodal": "Multimodal AI",
+    "reinforcement_learning": "Reinforcement Learning",
+    "mlops": "MLOps & LLMOps",
     "aptitude": "Aptitude",
     "verbal": "Verbal Ability",
 }
