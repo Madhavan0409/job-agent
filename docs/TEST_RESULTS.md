@@ -53,7 +53,7 @@ The 13 warnings are a `langsmith` deprecation notice from the installed LangChai
 
 | File | Tests | What is asserted |
 |---|---:|---|
-| `tests/test_coach_content.py` | 42 | 550 topics / 8,211 questions / 51 exercises validate; every topic has three answer levels; slugs unique; tracks consistent; the prerequisite graph is closed and acyclic; generated questions are labelled and grounded; 2,000+ scenarios are labelled, complete and unique; every track has scenarios. |
+| `tests/test_coach_content.py` | 42 | 561 topics / 8,367 questions / 51 exercises validate; every topic has three answer levels; slugs unique; tracks consistent; the prerequisite graph is closed and acyclic; generated questions are labelled and grounded; 2,000+ scenarios are labelled, complete and unique; every track has scenarios. |
 | `tests/test_coach_evaluation.py` | 11 | Weights sum to 1.0; strong answer scores ≥ 75; thin answer capped at 25; keyword stuffing capped; negated wrong claims are not penalised; LLM cannot lift a capped score. |
 | `tests/test_coach_coding.py` | 59 | Python, SQL and static harnesses; blocked imports/`eval`/`open`; wrong answers fail; per-case results; in-memory SQL with write statements rejected; retrieval, recall@k, embedding normalisation, attention, prompt budgeting, BM25, RRF, JSON parsing, PII redaction, memory trimming, softmax, cross-entropy, MLP forward, TF-IDF, bigram smoothing and edit distance reference solutions all pass. |
 | `tests/test_coach_interview.py` | 8 | Start/answer/finalise state machine; scores and dimensions persisted; weak topics and revisions created; no answers accepted after completion. |

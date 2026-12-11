@@ -18,8 +18,8 @@ Ollama model. No paid API, no subscription, no telemetry.
 | Mode | Route | What happens |
 |---|---|---|
 | **Dashboard** | `/coach` | Daily plan, knowledge trend, weak topics, due revisions, upcoming interviews, recent mocks. |
-| **Learn** | `/coach/learn` | 550 authored topics across 37 tracks. Each has an explanation, key points, interviewer expectations, misconceptions, real-work usage, and 3 answer levels. |
-| **Scenarios** | `/coach/scenarios` | 3,073 applied problems with rubric feedback, model answers and follow-ups; filter by track, level or text. |
+| **Learn** | `/coach/learn` | 561 authored topics across 37 tracks. Each has an explanation, key points, interviewer expectations, misconceptions, real-work usage, and 3 answer levels. |
+| **Scenarios** | `/coach/scenarios` | 3,130 applied problems with rubric feedback, model answers and follow-ups; filter by track, level or text. |
 | **Labs** | `/coach/labs` | Practical DSA labs (trace, three-language implementations, interview prompts) and graded aptitude drills. |
 | **Skill gaps** | `/coach/gaps` | Skills stated in your stored job listings compared with your profile, ranked by demand and linked to authored topics. |
 | **Revision** | `/coach/revision` | SM-2 style spaced repetition. Grade 0–5 after each recall; the next interval is scheduled from your grade. |
@@ -283,7 +283,7 @@ python -m app.cli init-db      # creates the coach tables alongside the agent's
 python -m app.cli serve        # http://127.0.0.1:8077/coach
 ```
 
-Content is seeded lazily on the first coach request (550 topics, 8,211 questions,
+Content is seeded lazily on the first coach request (561 topics, 8,367 questions,
 51 exercises) and is idempotent, so re-running never duplicates rows.
 
 Optional local model:

@@ -24,16 +24,11 @@ def test_roadmap_report_is_complete_and_auditable():
     assert all(row["topic_slug"] for row in rows if row["status"] == "AUTHORED")
 
 
-def test_known_concepts_are_matched_and_unbuilt_ones_are_planned():
+def test_known_concepts_are_matched_with_evidence():
     rows = _rows()
-    assert rows["Transformers"]["status"] == "AUTHORED"
-    assert rows["Vectors"]["status"] == "AUTHORED"
-    assert rows["PyTorch"]["status"] == "AUTHORED"
-    assert rows["Whisper"]["status"] == "AUTHORED"
-    assert rows["OpenCV"]["status"] == "AUTHORED"
-    # Not authored yet, and the report says so instead of guessing.
-    assert rows["Gemini API"]["status"] == "PLANNED"
-    assert rows["TensorFlow"]["status"] == "PLANNED"
+    for item in ("Transformers", "Vectors", "PyTorch", "Whisper", "OpenCV", "Gemini API", "TensorFlow"):
+        assert rows[item]["status"] == "AUTHORED", item
+        assert rows[item]["topic_slug"], item
 
 
 def test_coverage_page_renders(client):

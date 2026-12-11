@@ -4975,6 +4975,334 @@ TOPICS += pack("mlops", [
      }),
 ])
 
+TOPICS += pack("python", [
+    ("py-git-github", "Git and GitHub", "beginner",
+     "Distributed version control plus a platform for review and CI.",
+     "Git records snapshots as commits in a directed acyclic graph; branches are just pointers. The working tree -> staging area -> commit -> remote flow is the core. GitHub adds pull requests, review and actions. Commit small, meaningful changes and never rewrite shared history.",
+     ["branches are pointers, commits are snapshots",
+      "stage deliberately, commit atomically",
+      "never force-push shared branches"],
+     ["Git stores diffs rather than snapshots", "A merge and a rebase are equivalent for shared branches"],
+     "Expect the three areas (working tree, index, history) to be explained.",
+     ["Collaborative development", "Code review and CI"],
+     [],
+     {
+         "what": "A distributed version-control system, with GitHub as a hosting and collaboration layer.",
+         "why": "You need history, parallel work, review and a way to recover from mistakes.",
+         "how": "Edit, git add, git commit, git push. Branch for work, open a pull request, review, merge. Rebase only local branches.",
+         "mnemonic": "Edit, stage, commit, push, PR.",
+         "trace": [
+             ["git status", "modified files", "what changed"],
+             ["git add -p", "selected hunks", "deliberate staging"],
+             ["git commit -m ...", "snapshot", "atomic change"],
+             ["git push", "remote branch", "shared"],
+             ["PR", "review + CI", "merge"],
+         ],
+         "implementations": [
+             {"language": "Shell", "runs": "False",
+              "code": "git switch -c feature/search\ngit add -p\ngit commit -m \"feat: add search filter\"\ngit push -u origin feature/search\n# open a pull request, review, merge"},
+         ],
+         "shortcuts": ["git log --oneline --graph --all shows the real history shape.", "git reflog recovers most 'lost' commits."],
+         "interview": [
+             {"q": "Merge or rebase - when?", "company": "Amazon", "evidence": "COMMON PATTERN"},
+         ],
+     }),
+])
+
+TOPICS += pack("generative_ai", [
+    ("genai-ollama-runtime", "Running local models with Ollama", "intermediate",
+     "A local runtime that serves open models over an HTTP API.",
+     "Ollama runs quantised open models on your machine and exposes an HTTP API for chat, generation and embeddings. It gives privacy, zero API cost and offline use, but quality and speed depend on model size, RAM and GPU. Context limits and sampling settings still apply.",
+     ["privacy and no per-call cost",
+      "model size must fit memory",
+      "same API concepts: messages, temperature, context"],
+     ["A local model is as capable as a hosted frontier model", "Running locally is always faster"],
+     "Expect a resource and quality trade-off discussion.",
+     ["Private document processing", "Offline experiments"],
+     ["genai-llm-fundamentals"],
+     {
+         "what": "A local model server and CLI, used by this app at OLLAMA_HOST.",
+         "why": "It keeps data on the machine, costs nothing per token, and works offline.",
+         "how": "Pull a model, run the server, call the chat or embeddings endpoint with messages and options, and cap context and output tokens to fit memory.",
+         "mnemonic": "Pull, serve, call, cap.",
+         "trace": [
+             ["ollama pull qwen2.5:3b", "model stored locally", "one-time"],
+             ["POST /api/chat", "messages + options", "call"],
+             ["long context", "slower, more RAM", "cap it"],
+         ],
+         "shortcuts": ["Measure tokens per second and memory before choosing a model for a task."],
+         "interview": [
+             {"q": "When is a local model the right choice?", "company": "Microsoft", "evidence": "COMMON PATTERN"},
+         ],
+     }),
+])
+
+TOPICS += pack("sql", [
+    ("sql-backup-recovery", "Backup and recovery", "intermediate",
+     "Backups are only proven by a restore you have tested.",
+     "Plan for RPO (how much data you can lose) and RTO (how long you can be down). Use full plus incremental backups, WAL archiving for point-in-time recovery, offsite copies and encryption. An untested backup is a hope, not a backup.",
+     ["define RPO and RTO first",
+      "test restores regularly",
+      "keep an offsite encrypted copy"],
+     ["A backup job that succeeds is a working backup", "RAID is a backup"],
+     "Expect a restore drill to be mentioned.",
+     ["Database operations", "Disaster recovery"],
+     ["cs-dbms-transactions"],
+     {
+         "what": "Copies of data plus the procedure to restore them.",
+         "why": "Hardware fails, humans delete things and migrations go wrong.",
+         "how": "Take full and incremental backups, archive write-ahead logs, encrypt and copy offsite, define retention, and run a restore into a scratch environment on a schedule.",
+         "mnemonic": "3-2-1: three copies, two media, one offsite - and restore it.",
+         "trace": [
+             ["full backup Sunday", "snapshot", "baseline"],
+             ["WAL archived", "point in time", "continuous"],
+             ["restore to 14:32", "replay logs", "RPO minutes"],
+         ],
+         "shortcuts": ["Time a restore: that is your real RTO."],
+         "interview": [
+             {"q": "RPO vs RTO - give an example", "company": "Amazon", "evidence": "COMMON PATTERN"},
+         ],
+     }),
+])
+
+TOPICS += pack("frontend", [
+    ("fe-file-uploads", "File uploads", "intermediate",
+     "Accept, validate, stream and store files safely.",
+     "The browser sends multipart form data or streams directly. Validate type and size on both client and server, never trust the filename, generate a safe storage name, scan for malware, and store outside the web root or in object storage. Large uploads need progress, retries and resumability.",
+     ["validate on the server too",
+      "never trust the filename",
+      "store outside the web root"],
+     ["The browser extension is the real type", "A file under the size limit is safe"],
+     "Expect server-side validation and storage separation.",
+     ["Resume upload", "Document import"],
+     ["fe-api-integration"],
+     {
+         "what": "Moving a file from the browser to storage with validation and feedback.",
+         "why": "Users upload resumes, images and data - and attackers upload payloads.",
+         "how": "Choose input, check size and type, show progress, send multipart, validate magic bytes and size server-side, scan, rename, store, and return an id.",
+         "mnemonic": "Check, stream, scan, rename, store.",
+         "trace": [
+             ["select 2 MB PDF", "size ok", "client check"],
+             ["upload with progress", "chunks", "UX"],
+             ["server checks magic bytes", "PDF confirmed", "not just extension"],
+             ["rename to uuid", "stored in object storage", "safe"],
+         ],
+         "shortcuts": ["Limit file size at the proxy and the application, not only in the browser."],
+         "interview": [
+             {"q": "How would you upload a 1 GB file reliably?", "company": "Amazon", "evidence": "COMMON PATTERN"},
+         ],
+     }),
+])
+
+TOPICS += pack("cloud_devops", [
+    ("ops-reverse-proxy", "Reverse proxies", "intermediate",
+     "A server in front of your app for TLS, routing, caching and limits.",
+     "nginx or Caddy terminates TLS, serves static files, routes by host or path, applies rate limits and forwards requests with X-Forwarded headers. The app must trust those headers only from the proxy, or clients can spoof their address.",
+     ["terminate TLS at the proxy",
+      "trust forwarded headers only from the proxy",
+      "route, cache and rate-limit centrally"],
+     ["The app should bind 0.0.0.0 behind it", "Forwarded headers can be trusted from anyone"],
+     "Expect the header-trust issue to be raised.",
+     ["Deploying a web app", "Local HTTPS"],
+     ["ops-docker"],
+     {
+         "what": "A server that receives client requests and forwards them to upstream services.",
+         "why": "One entry point handles TLS, compression, static files, routing and abuse limits better than the app.",
+         "how": "Configure the upstream, pass Host and X-Forwarded-For/Proto, set timeouts, and restrict the app to localhost or the proxy network.",
+         "mnemonic": "Terminate TLS, forward headers, trust only the proxy.",
+         "trace": [
+             ["client https", "proxy decrypts", "TLS done"],
+             ["proxy -> app http://127.0.0.1", "X-Forwarded-For", "header"],
+             ["app trusts 127.0.0.1 only", "real client ip safe", "not spoofable"],
+         ],
+         "shortcuts": ["Configure proxy timeouts shorter than the app's so you see 504s with context."],
+         "interview": [
+             {"q": "Why not expose uvicorn directly?", "company": "Infosys", "evidence": "COMMON PATTERN"},
+         ],
+     }),
+])
+
+TOPICS += pack("mlops", [
+    ("mlops-distributed-inference", "Distributed inference", "advanced",
+     "Split a model or requests across devices to cut latency or fit memory.",
+     "Data parallelism replicates the model and splits requests; tensor parallelism splits individual layers across devices; pipeline parallelism splits layer groups into stages. Communication overhead, KV-cache memory and batching decide throughput. Measure tokens per second and p95 latency.",
+     ["split requests, layers or tensors",
+      "communication is the cost",
+      "KV cache dominates memory at long context"],
+     ["More GPUs always means lower latency", "Pipeline parallelism has no bubbles"],
+     "Expect a parallelism-strategy comparison.",
+     ["Serving large models", "Long-context inference"],
+     ["ops-scaling"],
+     {
+         "what": "Running one model across multiple devices or many requests across replicas.",
+         "why": "A model may not fit on one device, or one device may not meet the latency target.",
+         "how": "Choose data, tensor or pipeline parallelism, size batches to the KV cache, and measure throughput and tail latency.",
+         "mnemonic": "Requests across replicas, tensors within a layer, layers across stages.",
+         "trace": [
+             ["70B model", "tensor parallel 4", "fits across GPUs"],
+             ["many users", "data parallel replicas", "throughput"],
+             ["long context", "KV cache grows", "batch size drops"],
+         ],
+         "shortcuts": ["If latency is the goal, measure queue time separately from compute time."],
+         "interview": [
+             {"q": "Tensor vs pipeline parallelism?", "company": "Microsoft", "evidence": "COMMON PATTERN"},
+         ],
+     }),
+])
+
+TOPICS += pack("multimodal", [
+    ("mm-vision-apis", "Hosted vision APIs", "intermediate",
+     "Use a hosted model for OCR, detection or captioning when you have no GPU.",
+     "Hosted vision services trade control and privacy for zero infrastructure. Validate the output, handle rate limits with retries and backoff, cache results by content hash, resize before sending to control cost, and check the data-retention policy before uploading sensitive images.",
+     ["validate and cache the output",
+      "retry with backoff on limits",
+      "check the retention policy"],
+     ["A hosted model is always better", "Uploading an image has no privacy cost"],
+     "Expect privacy and cost controls to be discussed.",
+     ["Document OCR", "Image tagging"],
+     ["cv-transfer"],
+     {
+         "what": "Calling an external service that performs vision tasks over HTTP.",
+         "why": "No GPU, fast to start, and strong models are available on demand.",
+         "how": "Resize, encode, send with auth, handle 429 with backoff, validate the schema, cache by hash, and log cost per call.",
+         "mnemonic": "Resize, send, validate, cache.",
+         "trace": [
+             ["4 MB image", "resize to 1024 px", "cheaper"],
+             ["POST", "200 result", "validated"],
+             ["same hash again", "cache hit", "free"],
+         ],
+         "shortcuts": ["Hash the normalised image bytes; the same document is often sent twice."],
+         "interview": [
+             {"q": "Build vs buy for document OCR?", "company": "Amazon", "evidence": "COMMON PATTERN"},
+         ],
+     }),
+])
+
+TOPICS += pack("deep_learning", [
+    ("dl-tensorflow", "TensorFlow and Keras", "intermediate",
+     "A deep-learning framework built around graphs, Keras models and tf.data.",
+     "TensorFlow defines models with Keras layers, compiles them with an optimizer, loss and metrics, and trains with fit. tf.data builds efficient input pipelines, and the same model can be exported for serving or converted to TensorFlow Lite. Eager execution is the default, with graph compilation available for speed.",
+     ["Keras layers + compile + fit is the core loop",
+      "tf.data builds the input pipeline",
+      "export and Lite for deployment"],
+     ["TensorFlow and PyTorch are interchangeable syntax",
+      "fit hides nothing that matters"],
+     "Expect the compile/fit workflow and deployment path.",
+     ["Production serving", "Mobile deployment"],
+     ["dl-perceptron"],
+     {
+         "what": "An open-source ML framework with Keras as its high-level model API.",
+         "why": "It covers research-style training and a deployment path (SavedModel, Lite, serving) in one ecosystem.",
+         "how": "Build a Sequential or functional model, compile with optimizer/loss/metrics, fit on arrays or a tf.data.Dataset, evaluate, then export.",
+         "mnemonic": "Layers, compile, fit, evaluate, export.",
+         "trace": [
+             ["Sequential([Dense...])", "model", "architecture"],
+             ["compile(optimizer, loss, metrics)", "training config", ""],
+             ["fit(train_ds, validation_data=val_ds)", "training", "history"],
+             ["evaluate(test_ds)", "loss and accuracy", "measured"],
+             ["model.save / TFLite", "deployment", "portable"],
+         ],
+         "implementations": [
+             {"language": "Python", "runs": "False",
+              "code": "model = tf.keras.Sequential([\n    tf.keras.layers.Dense(64, activation='relu', input_shape=(8,)),\n    tf.keras.layers.Dense(1)\n])\nmodel.compile(optimizer='adam', loss='mse', metrics=['mae'])\nmodel.fit(train_ds, validation_data=val_ds, epochs=10)\nloss, mae = model.evaluate(test_ds)\nprint('Loss', loss, 'MAE', mae)"},
+         ],
+         "shortcuts": ["If training is slow, check the input pipeline first: tf.data prefetch and batch often dominate."],
+         "interview": [
+             {"q": "When would you choose TensorFlow over PyTorch?", "company": "Infosys", "evidence": "COMMON PATTERN"},
+         ],
+     }),
+])
+
+TOPICS += pack("generative_ai", [
+    ("genai-openai-compatible-apis", "OpenAI-compatible APIs", "intermediate",
+     "One client shape, many providers that speak the same HTTP interface.",
+     "Many local and hosted services expose an OpenAI-compatible chat-completions endpoint. Point the OpenAI client at a different base_url and use the provider's model name. Compatibility is partial: tool calling, JSON mode and streaming details vary, so test the features you rely on.",
+     ["change base_url and model, keep the client shape",
+      "compatibility is partial, not total",
+      "configure timeouts and retries"],
+     ["Every compatible server supports every feature", "The model name is portable across providers"],
+     "Expect the base_url mechanism and the compatibility caveat.",
+     ["Ollama/OpenAI-compatible gateways", "Switching providers without rewriting code"],
+     ["genai-llm-fundamentals"],
+     {
+         "what": "An HTTP interface matching the OpenAI chat-completions shape, implemented by other providers.",
+         "why": "It lets one client library and one code path talk to hosted, local and gateway models.",
+         "how": "Construct the client with base_url and api_key, call chat.completions.create with messages and model, and handle provider-specific failures.",
+         "mnemonic": "Same client, new base_url, test the features you use.",
+         "trace": [
+             ["OpenAI(base_url=..., api_key=...)", "client", "points elsewhere"],
+             ["model='qwen2.5:3b'", "provider-specific id", "not portable"],
+             ["stream=True", "may differ in chunk shape", "test it"],
+         ],
+         "implementations": [
+             {"language": "Python", "runs": "False",
+              "code": "from openai import OpenAI\n\nclient = OpenAI(base_url='http://localhost:11434/v1', api_key='local', timeout=20.0)\nreply = client.chat.completions.create(\n    model='qwen2.5:3b',\n    messages=[{'role': 'user', 'content': 'Give one tip for learning SQL.'}],\n)\nprint(reply.choices[0].message.content)"},
+         ],
+         "shortcuts": ["Set an explicit timeout; the client default is generous.", "Keep provider-specific options in one adapter module."],
+         "interview": [
+             {"q": "What breaks when you switch to an OpenAI-compatible provider?", "company": "Amazon", "evidence": "COMMON PATTERN"},
+         ],
+     }),
+    ("genai-gemini-api", "Gemini API", "intermediate",
+     "Google's Gemini models through the google-genai SDK.",
+     "The google-genai client calls models.generate_content or generate_content_stream with a model id such as gemini-flash-latest, contents as text or typed parts, and an optional GenerateContentConfig. Multimodal input is expressed as parts (text, image URI or bytes).",
+     ["client.models.generate_content(_stream)",
+      "contents can be text or typed parts",
+      "config controls generation settings"],
+     ["The model id is fixed forever", "Streaming is a different model"],
+     "Expect the client/model/contents structure and streaming.",
+     ["Multimodal document questions", "Long-context summarisation"],
+     ["genai-llm-fundamentals"],
+     {
+         "what": "The Gemini developer API accessed with Google's Gen AI SDK.",
+         "why": "It offers strong long-context and multimodal models behind one client.",
+         "how": "Create genai.Client(), call client.models.generate_content(model=..., contents=..., config=...), or iterate generate_content_stream for incremental output.",
+         "mnemonic": "Client, model, contents, config.",
+         "trace": [
+             ["genai.Client()", "reads credentials from env", "setup"],
+             ["generate_content_stream(model, contents)", "chunks", "streaming"],
+             ["chunk.text", "incremental text", "printed"],
+         ],
+         "implementations": [
+             {"language": "Python", "runs": "False",
+              "code": "from google import genai\n\nclient = genai.Client()\nfor chunk in client.models.generate_content_stream(\n    model='gemini-flash-latest',\n    contents='Explain cosine similarity in two sentences.',\n):\n    print(chunk.text, end='')"},
+         ],
+         "shortcuts": ["Set automatic_continuation=False in the config when you want exact streaming control."],
+         "interview": [
+             {"q": "How do you send an image plus a question?", "company": "Microsoft", "evidence": "COMMON PATTERN"},
+         ],
+     }),
+    ("genai-groq-api", "Groq API", "intermediate",
+     "Low-latency inference through an OpenAI-shaped Groq SDK.",
+     "Groq's Python client mirrors the chat-completions shape: client.chat.completions.create(messages, model, temperature, max_completion_tokens, stream). It is built for fast inference, and the usual rate-limit and timeout handling applies. Model ids are provider-specific.",
+     ["client.chat.completions.create",
+      "stream=True yields chunks",
+      "handle rate limits and timeouts"],
+     ["The model ids match other providers", "Low latency removes the need for streaming"],
+     "Expect the client call and error handling.",
+     ["Latency-sensitive chat", "Fast batch generation"],
+     ["genai-llm-fundamentals"],
+     {
+         "what": "An inference platform with a Python SDK that mirrors the common chat-completions interface.",
+         "why": "Low latency improves perceived quality for interactive and agent loops.",
+         "how": "from groq import Groq; client = Groq(); client.chat.completions.create(messages=[...], model=..., stream=True); iterate chunk.choices[0].delta.content.",
+         "mnemonic": "Groq is OpenAI-shaped: messages, model, stream.",
+         "trace": [
+             ["client.chat.completions.create(...)", "completion", "sync"],
+             ["stream=True", "chunks", "delta content"],
+             ["429", "RateLimitError", "backoff"],
+         ],
+         "implementations": [
+             {"language": "Python", "runs": "False",
+              "code": "from groq import Groq\n\nclient = Groq()\nstream = client.chat.completions.create(\n    messages=[{'role': 'user', 'content': 'Count to five.'}],\n    model='openai/gpt-oss-20b',\n    stream=True,\n)\nfor chunk in stream:\n    print(chunk.choices[0].delta.content, end='')"},
+         ],
+         "shortcuts": ["Catch RateLimitError and APITimeoutError explicitly and retry with jitter."],
+         "interview": [
+             {"q": "Why does streaming matter even on a fast provider?", "company": "Amazon", "evidence": "COMMON PATTERN"},
+         ],
+     }),
+])
+
 TRACK_MODULES: dict[str, Any] = {}
 for _topic in TOPICS:
     module = TRACK_MODULES.setdefault(_topic["track"], SimpleNamespace())
