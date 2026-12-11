@@ -4672,6 +4672,309 @@ TOPICS += pack("projects", [
      }),
 ])
 
+TOPICS += pack("ai_agents", [
+    ("adv-ai-coding-agents", "AI coding agents", "advanced",
+     "Agents that read a repository, edit files and verify with tests.",
+     "A coding agent loops over planning, editing and running tests inside a sandbox. The hard parts are repository context, safe execution, reviewable diffs and knowing when to stop. A patch without a passing test is a proposal, not a fix.",
+     ["sandbox the execution", "tests are the acceptance check", "show diffs for review"],
+     ["The agent always writes correct code", "Running generated code on the host is acceptable"],
+     "Expect the verification loop and safety boundaries.",
+     ["Bug fixing", "Test generation"],
+     ["ag-agent-loop"],
+     {
+         "what": "An agent specialised for software changes with tools for reading, editing and executing code.",
+         "why": "Code is verifiable: tests give an objective signal that most agent tasks lack.",
+         "how": "Retrieve relevant files, plan, patch, run tests in isolation, iterate on failures, and present the diff and test output for approval.",
+         "mnemonic": "Read, plan, patch, test, review.",
+         "trace": [
+             ["bug report", "relevant files", "retrieval"],
+             ["patch", "diff", "proposed"],
+             ["tests", "one fails", "iterate"],
+             ["green", "review", "done"],
+         ],
+         "shortcuts": ["Cap iterations and always keep the original diff for rollback."],
+         "interview": [
+             {"q": "How do you prevent a coding agent from breaking a repo?", "company": "Amazon", "evidence": "COMMON PATTERN"},
+         ],
+     }),
+    ("adv-computer-use-agents", "Computer-use agents", "advanced",
+     "Agents that operate a graphical interface through screenshots and input.",
+     "Computer-use agents observe a screen, decide an action (click, type, scroll) and repeat. They are powerful and risky: irreversible actions, login walls, prompt injection from the screen, and brittle coordinates. Require confirmation for destructive actions and sandbox the machine.",
+     ["screen content is untrusted input", "confirm irreversible actions", "coordinates are brittle; verify state"],
+     ["The agent can be trusted with any click", "Screen text is safe to follow"],
+     "Expect least privilege and confirmation gates.",
+     ["Form filling", "UI testing"],
+     ["ag-tool-calling"],
+     {
+         "what": "An agent whose action space is a GUI rather than an API.",
+         "why": "Many systems have no API, but a human can use them through the screen.",
+         "how": "Screenshot, detect elements or use accessibility trees, choose an action, execute, wait for the new state, and verify the expected change before the next step.",
+         "mnemonic": "Look, act, wait, verify.",
+         "trace": [
+             ["screenshot", "elements with boxes", "state"],
+             ["click Search", "UI changes", "act"],
+             ["wait for results", "verify text", "do not click blindly"],
+         ],
+         "shortcuts": ["Prefer the accessibility tree over raw coordinates; it is far more stable."],
+         "interview": [
+             {"q": "How do you stop a computer-use agent from deleting data?", "company": "Microsoft", "evidence": "COMMON PATTERN"},
+         ],
+     }),
+])
+
+TOPICS += pack("machine_learning", [
+    ("adv-federated-learning", "Federated learning", "advanced",
+     "Train across devices without centralising their data.",
+     "Each client trains locally and shares updates or gradients, and a server aggregates them. Privacy improves because raw data stays local, but communication cost, heterogeneous data and malicious clients are the hard parts. Secure aggregation and differential privacy strengthen the guarantee.",
+     ["raw data stays local", "aggregate updates, not data", "heterogeneity and malicious clients"],
+     ["Federated learning is automatically private", "All clients have similar data"],
+     "Expect the communication/privacy trade-off.",
+     ["On-device keyboard models", "Hospital collaborations"],
+     ["ml-supervised-unsupervised"],
+     {
+         "what": "A training pattern where many clients train locally and only model updates are aggregated.",
+         "why": "Data cannot always leave its owner, but a shared model is still valuable.",
+         "how": "Broadcast a model, train locally, send updates, aggregate (for example a weighted average), and repeat with privacy safeguards.",
+         "mnemonic": "Bring the model to the data, not the data to the model.",
+         "trace": [
+             ["global model", "sent to 100 clients", "round 0"],
+             ["local training", "updates returned", "never raw data"],
+             ["aggregate", "new global model", "repeat"],
+         ],
+         "shortcuts": ["Non-IID data can make averaging diverge; test per-client accuracy, not just the global average."],
+         "interview": [
+             {"q": "Why is federated averaging unstable with heterogeneous clients?", "company": "Microsoft", "evidence": "COMMON PATTERN"},
+         ],
+     }),
+    ("ml-naive-bayes", "Naive Bayes", "beginner",
+     "A probabilistic classifier that assumes features are independent given the class.",
+     "It applies Bayes with a strong conditional-independence assumption, which is usually false but often works well for text. Multinomial for counts, Bernoulli for presence, Gaussian for continuous features. Laplace smoothing prevents zero probabilities.",
+     ["independence is an assumption, not a claim", "smoothing avoids zeros", "fast and strong on text"],
+     ["The independence assumption must be true", "Probabilities are always well calibrated"],
+     "Expect the independence assumption and smoothing to be discussed.",
+     ["Spam filtering", "Text classification baseline"],
+     ["math-bayes"],
+     {
+         "what": "A generative classifier using Bayes' theorem with per-feature independence.",
+         "why": "It is extremely fast, needs little data, and gives a strong text baseline.",
+         "how": "Estimate class priors and per-feature likelihoods with smoothing, then pick the class maximising the log posterior.",
+         "mnemonic": "Prior times likelihood, pretend features are independent.",
+         "trace": [
+             ["P(spam) = 0.3", "prior", ""],
+             ["word likelihoods", "product", "assume independent"],
+             ["compare log posteriors", "spam wins", "decision"],
+         ],
+         "shortcuts": ["Work in log space; the product of many probabilities underflows."],
+         "interview": [
+             {"q": "Why does Naive Bayes still work when independence is violated?", "company": "Infosys", "evidence": "COMMON PATTERN"},
+         ],
+     }),
+    ("ml-hyperparameter-tuning", "Hyperparameter tuning", "intermediate",
+     "Search configurations without overfitting the validation set.",
+     "Grid search is exhaustive and expensive; random search covers high-dimensional space better; Bayesian optimisation uses past results. Nested cross-validation keeps the evaluation honest, and early stopping saves compute. Tuning on the test set is leakage.",
+     ["tune inside cross-validation", "random often beats grid", "track every trial"],
+     ["The best trial score is the final performance", "More trials always help"],
+     "Expect the leakage warning and search strategy.",
+     ["Model selection", "Pipeline tuning"],
+     ["ml-cross-validation"],
+     {
+         "what": "Choosing training configuration - learning rate, depth, regularisation, k - from data.",
+         "why": "Defaults are rarely optimal, but evaluating on the test set leaks information.",
+         "how": "Define a search space and a validation protocol, run trials with logging, select by mean CV score, then refit and evaluate once on the test set.",
+         "mnemonic": "Tune on validation, judge on test, once.",
+         "trace": [
+             ["space: depth 3-10, lr", "20 trials", "logged"],
+             ["best CV score", "depth 6", "selected"],
+             ["refit", "test score lower", "expected optimism"],
+         ],
+         "shortcuts": ["Compare the best CV score with the test score; a big gap means you tuned too hard."],
+         "interview": [
+             {"q": "Why is nested CV needed when tuning?", "company": "Amazon", "evidence": "COMMON PATTERN"},
+         ],
+     }),
+])
+
+TOPICS += pack("nlp", [
+    ("nlp-ner-practical", "Named entity recognition, practically", "intermediate",
+     "Find and type spans, then evaluate them exactly.",
+     "NER extracts entities such as person, organisation, location and skill. Use a pretrained model, a gazetteer or a fine-tuned sequence tagger, and evaluate with exact span matching per entity type. Domain entities need domain data; a generic model often misses skills and product names.",
+     ["span boundaries matter", "evaluate per entity type", "domain entities need data"],
+     ["Token accuracy reflects span quality", "A generic model is enough for domain text"],
+     "Expect span-level evaluation and domain adaptation.",
+     ["Resume parsing", "PII detection"],
+     ["nlp-sequence-labeling"],
+     {
+         "what": "Extracting typed spans from text.",
+         "why": "Structured entities turn free text into usable data.",
+         "how": "Define the ontology, choose a model or rules, predict BIO tags, group spans, and score with exact-match precision/recall per type.",
+         "mnemonic": "Tag, group, match exactly, score per type.",
+         "trace": [
+             ["Madhavan C worked at PySpiders", "B-PER I-PER ... B-ORG", "tags"],
+             ["group spans", "Madhavan C, PySpiders", "entities"],
+             ["score", "per type F1", "honest"],
+         ],
+         "shortcuts": ["A gazetteer for known skills plus a model for people and orgs is a strong hybrid."],
+         "interview": [
+             {"q": "Why is token F1 misleading for NER?", "company": "Microsoft", "evidence": "COMMON PATTERN"},
+         ],
+     }),
+])
+
+TOPICS += pack("generative_ai", [
+    ("genai-quantization-practical", "Quantization for deployment", "advanced",
+     "Reduce weight precision to save memory and speed inference, at some accuracy cost.",
+     "Quantization stores weights (and sometimes activations) in 8, 4 or fewer bits. Post-training quantization is cheap; quantization-aware training recovers more accuracy. The memory saving is real, the speed-up depends on hardware kernel support, and you must evaluate the quantized model on your own tasks.",
+     ["memory drops, accuracy may drop", "kernel support decides speed", "evaluate after quantising"],
+     ["Quantisation is always faster", "Accuracy loss is negligible for every model"],
+     "Expect the memory/accuracy/speed trade-off.",
+     ["Running larger models on small GPUs", "Edge deployment"],
+     ["dl-gpu-training"],
+     {
+         "what": "Mapping floating-point weights or activations to lower-precision representations.",
+         "why": "Memory bandwidth and capacity dominate inference; fewer bits allow bigger models or cheaper serving.",
+         "how": "Choose a scheme (weight-only, dynamic, static, QAT), apply it with a supported runtime, and compare accuracy, latency and memory on a held-out set.",
+         "mnemonic": "Fewer bits, less memory - measure accuracy and speed.",
+         "trace": [
+             ["fp16 weights", "2 bytes each", "baseline"],
+             ["int8", "1 byte", "half memory"],
+             ["int4", "0.5 bytes", "accuracy check required"],
+         ],
+         "shortcuts": ["If latency does not improve, the runtime is not using quantised kernels for your shapes."],
+         "interview": [
+             {"q": "Why can int4 be slower than int8 on some hardware?", "company": "Amazon", "evidence": "COMMON PATTERN"},
+         ],
+     }),
+    ("genai-bm25-rrf", "BM25 and reciprocal rank fusion", "advanced",
+     "Lexical scoring with saturation, then rank fusion across retrievers.",
+     "BM25 scores documents by query-term frequency with saturation (k1) and length normalisation (b), plus inverse document frequency. RRF combines ranked lists without comparing raw scores: each list contributes 1/(k + rank), summed per document. Fusion is robust because it only uses ranks, not incompatible score scales.",
+     ["BM25 saturates term frequency", "RRF uses ranks only", "fusion needs no score calibration"],
+     ["BM25 is just TF-IDF", "RRF needs the raw scores"],
+     "Expect k1/b to be explained and RRF's robustness.",
+     ["Hybrid search", "Ensembling retrievers"],
+     ["genai-semantic-search"],
+     {
+         "what": "A lexical ranking function and a rank-fusion method.",
+         "why": "Dense and lexical retrievers fail differently; fusing their rankings is more robust than picking one or adding raw scores.",
+         "how": "BM25: sum idf * (tf*(k1+1))/(tf + k1*(1-b+b*dl/avgdl)). RRF: for each list, add 1/(k+rank), then sort by total.",
+         "mnemonic": "BM25 saturates and normalises; RRF only looks at the order.",
+         "trace": [
+             ["doc with 'cat' once vs 5 times", "BM25 gain saturates", "not 5x"],
+             ["two lists: a first, a second", "a = 1/61 + 1/62", "sum ranks"],
+             ["tie", "stable id order", "deterministic"],
+         ],
+         "shortcuts": ["Tune k1/b only if you have labelled queries; otherwise keep the defaults."],
+         "interview": [
+             {"q": "Why does RRF beat a weighted sum of BM25 and cosine?", "company": "Microsoft", "evidence": "COMMON PATTERN"},
+         ],
+     }),
+])
+
+TOPICS += pack("frontend", [
+    ("fe-api-integration", "API integration", "intermediate",
+     "Calling a backend safely from the browser: loading, error and empty states.",
+     "The client must handle four states - loading, success, empty and error - and cancel stale requests. Centralise the base URL and error mapping, never trust the response shape, and show retry where it makes sense. Auth tokens belong in memory or httpOnly cookies, not localStorage for sensitive apps.",
+     ["handle loading, empty and error states", "cancel stale requests", "validate responses"],
+     ["A spinner is a complete loading state", "Any response is the shape you expect"],
+     "Expect all four UI states to be handled.",
+     ["Search pages", "Chat clients"],
+     ["js-fetch"],
+     {
+         "what": "Connecting a frontend to an HTTP API and rendering each outcome.",
+         "why": "Half of the bugs in a UI are unhandled states: slow network, empty data, expired auth and server errors.",
+         "how": "Wrap fetch with a timeout, map status codes to messages, abort superseded requests, validate the payload, and render loading/empty/error explicitly.",
+         "mnemonic": "Loading, success, empty, error - design all four.",
+         "trace": [
+             ["request", "skeleton", "loading"],
+             ["200 with data", "render rows", "success"],
+             ["200 with []", "empty state", "not an error"],
+             ["401", "re-auth prompt", "error branch"],
+         ],
+         "shortcuts": ["If the backend returns 200 with an error body, you still need to inspect the schema."],
+         "interview": [
+             {"q": "How do you prevent a stale response from overwriting a newer one?", "company": "Amazon", "evidence": "COMMON PATTERN"},
+         ],
+     }),
+    ("fe-chat-streaming", "Chat and streaming interfaces", "advanced",
+     "Render tokens as they arrive without breaking history or layout.",
+     "A chat UI keeps message history, appends streamed tokens, handles errors mid-stream, and lets the user stop. Server-sent events or chunked HTTP deliver tokens. Auto-scroll must not fight the user, and the input should stay responsive.",
+     ["append tokens, keep history", "allow stop and error recovery", "respect user scroll",
+      ],
+     ["Streaming is just a faster fetch", "Auto-scroll is always wanted"],
+     "Expect cancellation and partial-failure handling.",
+     ["LLM chat apps", "Live logs"],
+     ["fe-api-integration"],
+     {
+         "what": "An interface that renders a response incrementally as it is generated.",
+         "why": "Waiting for a full answer feels slow; streaming improves perceived latency and allows interruption.",
+         "how": "Open a streaming request, append chunks to the last message, render incrementally, handle abort and errors, and persist the completed message.",
+         "mnemonic": "Append, render, allow stop, persist at the end.",
+         "trace": [
+             ["request", "empty bubble", "start"],
+             ["chunks", "tokens appended", "incremental"],
+             ["stop", "abort controller", "cancelled"],
+             ["error", "keep partial + retry", "recoverable"],
+         ],
+         "shortcuts": ["Keep the partial text on error; deleting it hides what the model already said."],
+         "interview": [
+             {"q": "How do you stream a response through a proxy?", "company": "Microsoft", "evidence": "COMMON PATTERN"},
+         ],
+     }),
+])
+
+TOPICS += pack("sql", [
+    ("db-migrations", "Database migrations", "intermediate",
+     "Version the schema and apply changes safely.",
+     "A migration is a versioned, ordered schema change with an upgrade and a downgrade. Back up, test on a copy, make changes backwards-compatible (add before remove), and plan rollback. Long locks on big tables need online strategies.",
+     ["versioned and ordered", "backwards compatible changes", "test on a copy and plan rollback"],
+     ["Migrations are risk-free because they are small", "A downgrade always restores data"],
+     "Expect a deployment strategy for a big table.",
+     ["Schema evolution", "Multi-environment releases"],
+     ["cs-dbms-transactions"],
+     {
+         "what": "Scripts that transform a database schema from one version to the next.",
+         "why": "Code and schema deploy separately and must stay compatible during the rollout window.",
+         "how": "Write forward and backward SQL, run on a copy, prefer additive changes, deploy code that tolerates both shapes, then clean up in a later migration.",
+         "mnemonic": "Add, deploy, backfill, switch, remove.",
+         "trace": [
+             ["add nullable column", "old code ignores it", "safe"],
+             ["deploy new code", "writes both", "compatible"],
+             ["backfill", "batched", "no long lock"],
+             ["drop old column", "later release", "clean up"],
+         ],
+         "shortcuts": ["Never drop or rename a column in the same deploy that stops using it."],
+         "interview": [
+             {"q": "How do you add a NOT NULL column to a huge table?", "company": "Amazon", "evidence": "COMMON PATTERN"},
+         ],
+     }),
+])
+
+TOPICS += pack("mlops", [
+    ("mlops-model-serving", "Model serving", "advanced",
+     "Expose a model behind a reliable, versioned API.",
+     "Serving means more than a prediction function: batching, timeouts, concurrency, model versioning, health checks, monitoring and rollback. Latency budgets differ for real-time, batch and streaming. A canary release limits the blast radius of a bad model.",
+     ["version the model behind the API", "batching and concurrency limits", "canary and rollback"],
+     ["Serving is a one-line Flask app", "More replicas fix a slow model"],
+     "Expect latency, versioning and rollback to be covered.",
+     ["API inference", "Batch scoring"],
+     ["ops-scaling"],
+     {
+         "what": "Running a trained model as a dependable service.",
+         "why": "A model in a notebook produces nothing; a service must be fast, available and safe to change.",
+         "how": "Package the model with its preprocessing, expose a validated endpoint, batch requests, set timeouts and concurrency, log inputs and outputs, deploy a canary and keep a rollback.",
+         "mnemonic": "Version it, validate it, batch it, watch it, roll it back.",
+         "trace": [
+             ["request", "validate", "schema"],
+             ["batch", "8 requests", "throughput"],
+             ["log", "input, output, latency", "observable"],
+             ["canary 5%", "error rate", "rollback if bad"],
+         ],
+         "shortcuts": ["Version the preprocessing with the model; a mismatch is worse than no model."],
+         "interview": [
+             {"q": "How do you roll back a model safely?", "company": "Amazon", "evidence": "COMMON PATTERN"},
+         ],
+     }),
+])
+
 TRACK_MODULES: dict[str, Any] = {}
 for _topic in TOPICS:
     module = TRACK_MODULES.setdefault(_topic["track"], SimpleNamespace())
