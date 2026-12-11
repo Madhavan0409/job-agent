@@ -28,8 +28,9 @@ def test_known_concepts_are_matched_and_unbuilt_ones_are_planned():
     rows = _rows()
     assert rows["Transformers"]["status"] == "AUTHORED"
     assert rows["Vectors"]["status"] == "AUTHORED"
+    assert rows["PyTorch"]["status"] == "AUTHORED"
     # Not authored yet, and the report says so instead of guessing.
-    assert rows["PyTorch"]["status"] == "PLANNED"
+    assert rows["Whisper"]["status"] == "PLANNED"
     assert rows["Q-learning"]["status"] == "PLANNED"
 
 

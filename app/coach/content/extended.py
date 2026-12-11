@@ -2769,6 +2769,81 @@ TOPICS += pack("python", [
      }),
 ])
 
+TOPICS += pack("deep_learning", [
+    ("dl-pytorch-basics", "PyTorch: tensors, autograd and modules", "intermediate",
+     "Tensors, autograd and nn.Module are the three pieces of every PyTorch program.",
+     "A tensor is an n-dimensional array with a dtype and device; autograd records operations so backward() can fill gradients; nn.Module groups parameters and a forward pass. The training loop is forward, loss, backward, step, zero_grad - in that order.",
+     ["tensors carry shape, dtype and device",
+      "backward() fills .grad",
+      "zero gradients before the next step",
+      "switch train() and eval() modes"],
+     ["Gradients reset automatically after each step",
+      "A shape error is always a data problem"],
+     "Expect the training-loop order and the gradient-accumulation reason.",
+     ["Custom model heads", "Debugging shape mismatches"],
+     ["dl-backprop"],
+     {
+         "what": "A deep-learning framework built around tensors, automatic differentiation and composable modules.",
+         "why": "You need the gradient of a loss with respect to thousands of parameters. Autograd computes it from the operations you already wrote.",
+         "how": "Build tensors, define a module with forward(), compute the loss, call loss.backward(), then optimizer.step() and optimizer.zero_grad().",
+         "mnemonic": "Forward, loss, backward, step, zero.",
+         "trace": [
+             ["x = tensor(...)", "requires_grad=False", "input"],
+             ["pred = model(x)", "graph recorded", "forward"],
+             ["loss = criterion(pred, y)", "scalar", "loss"],
+             ["loss.backward()", "param.grad filled", "reverse"],
+             ["optimizer.step(); zero_grad()", "update, then reset", "next batch"],
+         ],
+         "implementations": [
+             {"language": "Python", "runs": "True",
+              "code": "import torch\nfrom torch import nn\n\nmodel = nn.Linear(3, 1)\noptimizer = torch.optim.SGD(model.parameters(), lr=0.05)\nx = torch.randn(8, 3)\ny = torch.randn(8, 1)\n\nfor _ in range(10):\n    optimizer.zero_grad()\n    loss = nn.functional.mse_loss(model(x), y)\n    loss.backward()\n    optimizer.step()\n\nprint(round(float(loss), 6))"},
+         ],
+         "shortcuts": [
+             "If loss is NaN, check the learning rate and the input scale.",
+             "For shape bugs, print the shape at every layer boundary.",
+         ],
+         "interview": [
+             {"q": "Why does PyTorch accumulate gradients by default?", "company": "Microsoft", "evidence": "COMMON PATTERN"},
+         ],
+     }),
+])
+
+TOPICS += pack("nlp", [
+    ("nlp-huggingface-workflow", "Hugging Face workflow", "intermediate",
+     "A checkpoint plus AutoTokenizer and AutoModel covers most inference.",
+     "The Auto classes load the right architecture from a checkpoint name. Tokenizers return input_ids and attention_mask with padding and truncation. `pipeline` wraps preprocessing, inference and postprocessing; Trainer covers fine-tuning. The first use downloads the model into the Hugging Face cache.",
+     ["use the same checkpoint for tokenizer and model",
+      "pad and truncate to the model limit",
+      "pipeline for speed, explicit classes for control"],
+     ["Any tokenizer works with any model",
+      "Fine-tuning needs no evaluation split"],
+     "Expect the checkpoint-matching rule and a train/eval split.",
+     ["Sentiment service", "NER pipeline"],
+     ["nlp-transformers"],
+     {
+         "what": "A library ecosystem of pretrained checkpoints with a unified API for tokenizers, models and pipelines.",
+         "why": "Reimplementing architectures and preprocessing for every task is wasteful. A shared checkpoint interface makes transfer learning practical.",
+         "how": "from transformers import AutoTokenizer, AutoModel; load both from the same checkpoint; tokenize with padding/truncation; run the model; map outputs to the task. Use pipeline() for a quick baseline.",
+         "mnemonic": "Same checkpoint for tokenizer and model; pipeline for speed, explicit for control.",
+         "trace": [
+             ["AutoTokenizer.from_pretrained(ckpt)", "vocabulary and rules", "must match the model"],
+             ["tokenizer(text, return_tensors='pt')", "input_ids + attention_mask", "model inputs"],
+             ["model(**inputs)", "hidden states or logits", "task head"],
+         ],
+         "implementations": [
+             {"language": "Python", "runs": "False",
+              "code": "from transformers import AutoTokenizer, AutoModel\n\nmodel_ckpt = 'sentence-transformers/multi-qa-mpnet-base-dot-v1'\ntokenizer = AutoTokenizer.from_pretrained(model_ckpt)\nmodel = AutoModel.from_pretrained(model_ckpt)"},
+         ],
+         "shortcuts": [
+             "If the tokenizer and model checkpoints differ, behaviour is silently wrong.",
+             "pipeline('sentiment-analysis') is the fastest baseline.",
+         ],
+         "interview": [
+             {"q": "What does AutoModel choose for you?", "company": "Amazon", "evidence": "COMMON PATTERN"},
+         ],
+     }),
+])
+
 TRACK_MODULES: dict[str, Any] = {}
 for _topic in TOPICS:
     module = TRACK_MODULES.setdefault(_topic["track"], SimpleNamespace())

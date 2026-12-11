@@ -87,18 +87,18 @@ job the agent discovered can become a preparation plan without any copy-paste.
 
 ![Coach dashboard](docs/screenshots/coach-dashboard.png)
 
-- **464 authored topics across 32 tracks** (languages, CS fundamentals,
+- **466 authored topics across 32 tracks** (languages, CS fundamentals,
   frontend, mobile, data, ML, deep learning, NLP, computer vision, GenAI,
   agents, data engineering, cloud/DevOps, security, system design, testing,
   behavioural/HR). Each topic has an explanation,
   key points, interviewer expectations, common misconceptions, three answer
   levels (simple / interview-ready / advanced) and follow-ups.
-- **6,985 questions**: 48 hand-written bank questions, nine grounded study
+- **7,013 questions**: 48 hand-written bank questions, nine grounded study
   variants per topic (define, checklist, misconception, scenario, expectation,
-  failure modes, compare, debug, prerequisite link), and 2,621 applied
+  failure modes, compare, debug, prerequisite link), and 2,631 applied
   Scenario Lab items. Each has three answer levels, must-mention points and
   follow-ups.
-- **Scenario Lab**: 2,621 applied, multi-constraint problems (incidents,
+- **Scenario Lab**: 2,631 applied, multi-constraint problems (incidents,
   designs, trade-offs, stakeholder explanations, verification plans, track
   capstones, plus hand-written anchors) with rubric points, model answers and
   follow-ups. An **Applied scenario interview** format uses them in mocks.
@@ -111,7 +111,7 @@ job the agent discovered can become a preparation plan without any copy-paste.
   practical 20%, clarity 15%, structure 10% — with hard caps so keyword-stuffed
   or very short answers cannot score well. Every score lists what you covered,
   what was missing and the model answer.
-- **Runnable practice**: 50 coding/SQL/Java exercises executed in a child process
+- **Runnable practice**: 51 coding/SQL/Java exercises executed in a child process
   (20 s timeout, in-memory SQLite for SQL, blocked system imports), with edge
   cases, complexity, an improved solution and a spoken narrative.
 - **Mock interviews** in 14 formats (including Applied scenario and Mock DSA), plus a 15-question timed mock test. Every interview question has a collapsible hint ladder.

@@ -1156,6 +1156,24 @@ INSERT INTO applications VALUES
         entrypoint="Solution",
         tags=["java", "strings", "dsa"],
     ),
+    E(
+        "torch-linear-layer",
+        "A linear layer with PyTorch tensors",
+        "deep_learning",
+        "intermediate",
+        "Given `x` (list of input rows), `w` (list of output rows) and `b`, return `x @ w.T + b` as a nested list, rounded to 6 decimals. Use PyTorch tensors and convert back with `.tolist()`.",
+        "import torch\n\ndef solve(x, w, b):\n    # return a nested list\n    pass\n",
+        "import torch\n\ndef solve(x, w, b):\n    tx = torch.tensor(x, dtype=torch.float64)\n    tw = torch.tensor(w, dtype=torch.float64)\n    tb = torch.tensor(b, dtype=torch.float64)\n    out = tx @ tw.T + tb\n    return [[round(value, 6) for value in row] for row in out.tolist()]\n",
+        "A linear layer is y = xW^T + b. The transpose aligns the inner dimensions: (n, in) @ (in, out) -> (n, out); the bias broadcasts across rows.",
+        "O(batch * in * out) for the matrix multiplication.",
+        "Mention shape alignment first, then broadcasting of the bias, and why float64 makes test comparisons stable.",
+        cases=[
+            {"args": [[[1, 2], [3, 4]], [[1, 0], [0, 1]], [1, 1]], "expected": [[2.0, 3.0], [4.0, 5.0]]},
+            {"args": [[[1, 2], [3, 4]], [[2, 0], [0, 2]], [0, 0]], "expected": [[2.0, 4.0], [6.0, 8.0]]},
+            {"args": [[[1, 2, 3]], [[1, 1, 1]], [10]], "expected": [[16.0]]},
+        ],
+        tags=["deep learning", "pytorch", "tensors"],
+    ),
 ]
 
 
