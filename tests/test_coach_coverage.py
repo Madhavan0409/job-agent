@@ -30,9 +30,10 @@ def test_known_concepts_are_matched_and_unbuilt_ones_are_planned():
     assert rows["Vectors"]["status"] == "AUTHORED"
     assert rows["PyTorch"]["status"] == "AUTHORED"
     assert rows["Whisper"]["status"] == "AUTHORED"
+    assert rows["OpenCV"]["status"] == "AUTHORED"
     # Not authored yet, and the report says so instead of guessing.
-    assert rows["OpenCV"]["status"] == "PLANNED"
     assert rows["Federated learning"]["status"] == "PLANNED"
+    assert rows["Computer-use agents"]["status"] == "PLANNED"
 
 
 def test_coverage_page_renders(client):
