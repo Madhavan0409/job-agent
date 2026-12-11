@@ -180,6 +180,97 @@ ROADMAP: dict[str, list[str]] = {
     ],
 }
 
+ROADMAP_ALIASES: dict[str, str] = {
+    # Clearly covered by a named topic, but the words differ.
+    "System design": "sd-requirements",
+    "Software testing": "test-pyramid",
+    "Problem-solving": "prof-research",
+    "Debugging": "prof-research",
+    "Technical documentation": "prof-communication",
+    "Team collaboration": "prof-communication",
+    "F1": "ml-evaluation-metrics",
+    "ROC-AUC": "ml-evaluation-metrics",
+    "BLEU": "nlp-evaluation",
+    "ROUGE": "nlp-evaluation",
+    "Answer relevance": "genai-rag-evaluation",
+    "Retrieval recall": "genai-rag-evaluation",
+    "Faithfulness": "genai-rag-evaluation",
+    "Token usage": "ag-cost-latency",
+    "Cost optimization": "ag-cost-latency",
+    "Benchmarking": "dl-evaluation",
+    "Linear algebra": "math-matrices",
+    "Inferential statistics": "math-hypothesis",
+    "Python fundamentals": "python-data-types",
+    "Data structures and algorithms": "dsa-arrays",
+    "Logging and debugging": "ops-logging",
+    "Matplotlib": "ds-eda",
+    "Seaborn": "ds-eda",
+    "Data visualization": "ds-eda",
+    "JSON mode": "genai-structured-outputs",
+    "Chat interfaces": "fe-chat-streaming",
+    "Streaming interfaces": "fe-chat-streaming",
+    "REST APIs": "be-http-rest",
+    "FAISS": "genai-vector-databases",
+    "pgvector": "genai-vector-databases",
+    "ChromaDB": "genai-vector-db-choices",
+    "Qdrant": "genai-vector-db-choices",
+    "Metadata filtering": "genai-rag-architecture",
+    "Text chunking": "genai-rag-architecture",
+    "Metadata extraction": "genai-rag-architecture",
+    "Hallucination reduction": "genai-hallucination",
+    "Citation generation": "genai-rag-architecture",
+    "Self-attention": "dl-attention",
+    "Few-shot prompting": "genai-prompt-engineering",
+    "Agent architecture": "ag-agent-loop",
+    "Reasoning and planning": "ag-planning",
+    "Planning and execution": "ag-planning",
+    "Function execution": "ag-tool-calling",
+    "Policies": "rl-policy-gradient",
+    "Agent and environment": "rl-mdp",
+    "Reward modelling": "rl-rlhf",
+    "Speaker recognition": "speech-audio-embeddings",
+    "Audio transcription": "speech-asr",
+    "Speech synthesis": "speech-tts",
+    "Audio understanding": "speech-asr",
+    "Multimodal embeddings": "mm-clip",
+    "Image segmentation": "cv-segmentation",
+    "CNN architectures": "dl-cnn",
+    "Model evaluation": "dl-evaluation",
+    "Lemmatization": "nlp-stemming-lemma",
+    "Stop-word removal": "nlp-tokenization",
+    "GloVe": "nlp-word-embeddings",
+    "NER": "nlp-ner-practical",
+    "Language modelling": "genai-llm-fundamentals",
+    "Hugging Face Transformers": "nlp-huggingface-workflow",
+    "Forward propagation": "dl-perceptron",
+    "Optimizers": "dl-optimizer",
+    "CNN": "dl-cnn",
+    "RNN": "dl-rnn",
+    "Decorators and generators": "python-decorators",
+    "XGBoost": "ml-ensembles",
+    "Q-learning": "rl-q-learning",
+    "Training evaluation": "dl-evaluation",
+    "Docker Compose": "ops-docker",
+    "CI/CD": "ops-cicd",
+    "GitHub Actions": "ops-cicd",
+    "Evaluation pipelines": "ag-evaluation",
+    "A/B testing": "math-hypothesis",
+    "Command-line tools": "ops-shell",
+    "Server deployment": "ops-linux",
+    "Jailbreaking": "ag-security-prompt-injection",
+    "PII protection": "sec-privacy",
+    "Secure API keys": "ops-secrets",
+    "Secure tool execution": "ag-sandboxing",
+    "Responsible AI": "cv-ethical",
+    "Bias and fairness": "cv-ethical",
+    "Open-source LLMs": "adv-slm",
+    "Face detection": "cv-detection",
+    "Streaming responses": "fe-chat-streaming",
+    "API documentation": "be-fastapi-basics",
+    "Background tasks": "be-fastapi-basics",
+}
+
+
 STOPWORDS = {
     "a", "an", "and", "the", "of", "for", "with", "to", "in", "on", "or",
     "models", "model", "systems", "system", "applications", "application",
@@ -233,10 +324,14 @@ def _match(item: str, topics: list[dict[str, Any]]) -> dict[str, Any] | None:
 
 def coverage_report(topics: list[dict[str, Any]]) -> dict[str, Any]:
     sections = []
+    by_slug = {topic["slug"]: topic for topic in topics}
     for name, items in ROADMAP.items():
         rows = []
         for item in items:
-            topic = _match(item, topics)
+            alias = ROADMAP_ALIASES.get(item, "")
+            topic = by_slug.get(alias) if alias else None
+            if topic is None:
+                topic = _match(item, topics)
             rows.append(
                 {
                     "item": item,
