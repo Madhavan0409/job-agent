@@ -41,6 +41,9 @@ def pack(track: str, rows: Iterable[tuple[Any, ...]]) -> list[dict[str, Any]]:
         if index < len(row) and isinstance(row[index], list):
             prereqs = list(row[index])
             index += 1
+        meta: dict[str, Any] = {}
+        if index < len(row) and isinstance(row[index], dict):
+            meta = row[index]
         topics.append(
             {
                 "track": track,
@@ -54,6 +57,7 @@ def pack(track: str, rows: Iterable[tuple[Any, ...]]) -> list[dict[str, Any]]:
                 "expectations": expectations,
                 "real_world": real_world,
                 "prerequisites": prereqs,
+                "meta": meta,
                 "est_minutes": 20,
             }
         )
@@ -2597,6 +2601,172 @@ TOPICS += pack("ai_agents", [
      "Expect the data-flow explanation and a RAG chain example.",
      ["RAG chain: retrieve | prompt | model | parser", "Prompt experiments"],
      ["genai-rag-architecture"]),
+])
+
+TOPICS += pack("python", [
+    ("py-virtual-environments", "Virtual environments", "beginner",
+     "An isolated interpreter and package set per project.",
+     "A virtual environment gives a project its own site-packages. Activating it only puts its scripts first on PATH, so the same interpreter can serve many isolated environments. Without one, installing a package for one project changes every project that shares the global interpreter.",
+     ["one environment per project",
+      "activation changes PATH, not the code",
+      "recreate an environment instead of repairing it"],
+     ["A virtual environment is a full copy of Python",
+      "Activation is required for the app to find its interpreter"],
+     "Expect the isolation reason and how to verify which interpreter is active.",
+     ["Reproducible local setup", "Avoiding dependency conflicts between projects"],
+     [],
+     {
+         "what": "A directory containing its own Python executable (or link) and site-packages.",
+         "why": "Two projects often need incompatible versions of the same package. A shared global install cannot satisfy both.",
+         "how": "python -m venv .venv; .\\.venv\\Scripts\\Activate.ps1; python -m pip install -r requirements.txt. Verify with sys.prefix and 'where python'.",
+         "mnemonic": "One project, one venv, one requirements file.",
+         "trace": [
+             ["python -m venv .venv", "creates pyvenv.cfg and Scripts/", "base interpreter untouched"],
+             ["activate", ".venv\\Scripts first on PATH", "python now resolves there"],
+             ["pip install pandas", "installed in .venv", "other projects unchanged"],
+         ],
+         "implementations": [
+             {"language": "Python", "runs": "True",
+              "code": "import sys\n\nprint('prefix:', sys.prefix)\nprint('inside a venv:', sys.prefix != sys.base_prefix)"},
+         ],
+         "shortcuts": [
+             "If imports break, delete the venv and recreate it.",
+             "Use 'python -m pip', never bare 'pip', so the right interpreter is used.",
+         ],
+         "interview": [
+             {"q": "Why does 'python -m pip' matter?", "company": "Amazon", "evidence": "COMMON PATTERN"},
+         ],
+     }),
+    ("py-package-management", "Package management and lockfiles", "intermediate",
+     "Declare dependencies as ranges, resolve them, and lock exact versions.",
+     "pyproject.toml declares metadata and version ranges; a lockfile pins exact versions (often with hashes). Ranges express compatibility, locks give reproducibility. Separate runtime and development dependencies, and remember transitive packages are part of your supply chain.",
+     ["declare loosely, lock tightly",
+      "separate runtime and dev dependencies",
+      "transitive packages are part of the attack surface"],
+     ["An unpinned requirements.txt is fully reproducible",
+      "Upgrading every dependency at once is safe"],
+     "Expect the lockfile explanation and supply-chain awareness.",
+     ["CI installs", "Reproducing a bug months later"],
+     ["py-virtual-environments"],
+     {
+         "what": "The tools and conventions for declaring, resolving, installing and pinning dependencies.",
+         "why": "A build must be reproducible: two machines should install exactly the same versions. Unpinned installs drift silently.",
+         "how": "Declare in pyproject.toml or requirements.in, resolve to a lock, install from the lock, and audit (pip-audit) before upgrading.",
+         "mnemonic": "Declare loosely, lock tightly, install from the lock.",
+         "trace": [
+             ["pandas>=2 in pyproject", "resolver picks 2.2.3", "written to the lock"],
+             ["pip install -r requirements.txt", "same version everywhere", "reproducible"],
+             ["pip-audit", "flags a CVE", "upgrade that package only"],
+         ],
+         "implementations": [
+             {"language": "Python", "runs": "False",
+              "code": "import tomllib\n\nwith open('pyproject.toml', 'rb') as fh:\n    project = tomllib.load(fh)['project']\nprint(project['dependencies'])"},
+         ],
+         "shortcuts": [
+             "pip freeze snapshots an environment; review it before committing.",
+             "Upgrade in small groups, run the suite after each group.",
+         ],
+         "interview": [
+             {"q": "Range vs lockfile: what is each for?", "company": "Microsoft", "evidence": "COMMON PATTERN"},
+         ],
+     }),
+    ("py-pytest", "Testing with pytest", "intermediate",
+     "Express tests as functions, compose setup with fixtures and assert behaviour.",
+     "pytest discovers test_* functions, gives rich assertion output and composes fixtures. Parametrize case tables, use tmp_path for isolation, and mark slow integration tests. A test should fail for one reason and assert observable behaviour, not private internals.",
+     ["one behaviour per test",
+      "fixtures compose setup and teardown",
+      "parametrize tables of cases"],
+     ["High coverage proves quality",
+      "Tests should mirror private methods"],
+     "Expect isolation and meaningful assertions.",
+     ["Regression suites", "CI quality gates"],
+     ["py-package-management"],
+     {
+         "what": "A test runner and assertion framework for Python.",
+         "why": "Manual checking does not scale and does not survive refactors. Tests encode expected behaviour.",
+         "how": "Name files test_*.py and functions test_*, arrange-act-assert, assert the result, parametrize inputs, and mock only real boundaries.",
+         "mnemonic": "Arrange, Act, Assert - one reason to fail.",
+         "trace": [
+             ["def test_add(): assert add(2, 3) == 5", "pass", "one case"],
+             ["@pytest.mark.parametrize", "table of inputs", "one report per row"],
+             ["fixture db", "setup and teardown", "isolation"],
+         ],
+         "implementations": [
+             {"language": "Python", "runs": "False",
+              "code": "import pytest\n\n@pytest.mark.parametrize('a,b,expected', [(2, 3, 5), (-1, 1, 0), (0, 0, 0)])\ndef test_add(a, b, expected):\n    assert add(a, b) == expected"},
+         ],
+         "shortcuts": [
+             "pytest -k name selects, -x stops at the first failure.",
+             "Use tmp_path instead of shared files.",
+         ],
+         "interview": [
+             {"q": "What makes a test flaky?", "company": "Amazon", "evidence": "COMMON PATTERN"},
+         ],
+     }),
+    ("py-design-patterns", "Design patterns", "intermediate",
+     "Named solutions to recurring design problems, with trade-offs.",
+     "Strategy swaps algorithms behind an interface, Factory centralises creation, Observer decouples events, Adapter bridges interfaces, and Repository isolates persistence. Patterns are vocabulary, not goals: adding one without the problem is over-engineering.",
+     ["a pattern names a trade-off",
+      "prefer composition",
+      "do not force a pattern"],
+     ["More patterns means better design",
+      "Every class needs a pattern"],
+     "Expect the problem each pattern solves.",
+     ["Swappable model providers", "Fake repositories in tests"],
+     [],
+     {
+         "what": "Reusable design vocabulary for recurring object relationships.",
+         "why": "Shared names speed up reviews, and known structures avoid reinventing a fragile solution.",
+         "how": "Name the problem, choose the simplest structure, keep interfaces small: strategy for interchangeable behaviour, adapter at boundaries, repository for data access.",
+         "mnemonic": "Problem first, pattern second.",
+         "trace": [
+             ["pricing has 3 algorithms", "strategy interface", "no growing if/else"],
+             ["database in tests", "repository plus fake", "same behaviour, no DB"],
+         ],
+         "implementations": [
+             {"language": "Python", "runs": "True",
+              "code": "class Pricing:\n    def __init__(self, strategy):\n        self.strategy = strategy\n\n    def total(self, amount):\n        return self.strategy(amount)\n\ndef percentage(amount):\n    return round(amount * 0.9, 2)\n\ndef flat(amount):\n    return max(0, amount - 100)\n\nprint(Pricing(percentage).total(1000))\nprint(Pricing(flat).total(1000))"},
+         ],
+         "shortcuts": [
+             "If two patterns are needed to justify one class, reconsider.",
+             "Prefer a function until you actually need state.",
+         ],
+         "interview": [
+             {"q": "Strategy vs inheritance for payment methods?", "company": "Microsoft", "evidence": "COMMON PATTERN"},
+         ],
+     }),
+    ("py-clean-code", "Clean code", "intermediate",
+     "Readable code is cheaper to change than clever code.",
+     "Small functions with intention-revealing names, explicit inputs and outputs, no hidden side effects, and comments that explain why rather than what. Delete dead code, avoid premature abstraction, and treat tests as part of the design.",
+     ["names reveal intent",
+      "one reason to change",
+      "comments explain why"],
+     ["Shorter code is always clearer",
+      "Comments can compensate for bad names"],
+     "Expect a concrete refactor, not slogans.",
+     ["Code review", "Long-term maintenance"],
+     [],
+     {
+         "what": "Habits that keep code easy to read, test and change.",
+         "why": "Code is read and modified far more often than it is written; cleverness costs later.",
+         "how": "Rename for intent, extract until each function does one thing, remove duplication only when it is real, prefer explicit over magic, and push side effects to the edges.",
+         "mnemonic": "Names, single purpose, no surprises, delete dead code.",
+         "trace": [
+             ["def f(a, b)  # computes tax", "rename compute_tax(amount, rate)", "intent visible"],
+             ["800-line function", "split by steps", "each piece testable"],
+         ],
+         "implementations": [
+             {"language": "Python", "runs": "True",
+              "code": "# before\ndef f(l):\n    r = []\n    for x in l:\n        if x % 2 == 0:\n            r.append(x * x)\n    return r\n\n# after\ndef squares_of_evens(numbers):\n    return [number * number for number in numbers if number % 2 == 0]\n\nprint(squares_of_evens([1, 2, 3, 4]))"},
+         ],
+         "shortcuts": [
+             "If a comment explains a name, rename it.",
+             "Leave the area slightly cleaner after each change.",
+         ],
+         "interview": [
+             {"q": "When do you refactor legacy code?", "company": "Amazon", "evidence": "COMMON PATTERN"},
+         ],
+     }),
 ])
 
 TRACK_MODULES: dict[str, Any] = {}
