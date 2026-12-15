@@ -24,6 +24,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.coach.coding import run_submission
+from app.coach.content.mentor_code import IMPLEMENTATIONS
 from app.coach.evaluation import evaluate_answer
 from app.coach.models import (
     CodingExercise,
@@ -66,6 +67,60 @@ def pick_exercise(session: Session, topic: CurriculumTopic) -> CodingExercise | 
     return best
 
 
+def explain_lines(code: str) -> list[dict[str, Any]]:
+    """A deterministic, honest line-by-line description of what the code does.
+
+    It describes structure (functions, loops, branches, returns, state), not
+    deep domain semantics. When in doubt it says what the line evaluates
+    instead of inventing an intent.
+    """
+    rows: list[dict[str, Any]] = []
+    for number, line in enumerate((code or "").splitlines(), start=1):
+        stripped = line.strip()
+        if not stripped:
+            continue
+        if stripped.startswith("#"):
+            text = "Comment: records the intent of the code around it."
+        elif re.match(r"def\s+\w+\s*\(", stripped):
+            match = re.match(r"def\s+(\w+)\s*\((.*?)\)", stripped)
+            text = (
+                f"Defines `{match.group(1)}` with parameters `{match.group(2) or 'none'}`. "
+                "This is the unit you call and test."
+            )
+        elif re.match(r"class\s+\w+", stripped):
+            name = re.match(r"class\s+(\w+)", stripped).group(1)
+            text = f"Defines the class `{name}`, grouping related state and behaviour."
+        elif stripped.startswith(("import ", "from ")):
+            text = "Imports a module. Keep imports at the top and import only what is used."
+        elif stripped.startswith("for "):
+            text = "Runs the block once per item. This is the repeated work."
+        elif stripped.startswith("while "):
+            text = "Repeats while the condition holds. Check that something changes to end it."
+        elif stripped.startswith("if "):
+            text = "Decision point: the block runs only when the condition is true."
+        elif stripped.startswith("elif "):
+            text = "Alternative branch, checked only when earlier conditions failed."
+        elif stripped.startswith("else"):
+            text = "Fallback branch when nothing above matched."
+        elif stripped.startswith("return "):
+            text = "Returns the value. This is what the caller or the tests compare."
+        elif stripped.startswith("try"):
+            text = "Starts a guarded block for expected failures."
+        elif stripped.startswith("except"):
+            text = "Handles a specific failure. It should be narrow and never silent."
+        elif stripped.startswith(("raise ", "assert ")):
+            text = "Stops early when something is wrong, instead of continuing with bad state."
+        elif "=" in stripped and not stripped.startswith(("==", "!=", "<=", ">=")):
+            target = stripped.split("=", 1)[0].strip()
+            text = f"Assigns a value to `{target}`. Later lines read this state."
+        elif stripped.endswith(":"):
+            text = "Opens a block; the indented lines below belong to it."
+        else:
+            text = f"Evaluates `{stripped[:70]}`."
+        rows.append({"line": number, "code": line.rstrip(), "explanation": text})
+    return rows
+
+
 def blueprint_for(topic: CurriculumTopic, exercise: CodingExercise | None = None) -> dict[str, Any]:
     """The 16-part lesson for one concept.
 
@@ -87,7 +142,22 @@ def blueprint_for(topic: CurriculumTopic, exercise: CodingExercise | None = None
         "    # TODO: write the smallest version, run it, then improve it\n"
         "    raise NotImplementedError\n"
     )
-    implementation = exercise.solution_code if exercise and exercise.solution_code else python_impl
+    implementation = ""
+    implementation_language = ""
+    registry = IMPLEMENTATIONS.get(topic.slug) or {}
+    if registry.get("code"):
+        implementation = str(registry["code"])
+        implementation_language = str(registry.get("language") or "Python")
+    elif exercise and exercise.solution_code:
+        implementation, implementation_language = exercise.solution_code, "Python (exercise)"
+    elif python_impl:
+        implementation, implementation_language = python_impl, "Python"
+    else:
+        for item in (topic.meta or {}).get("implementations") or []:
+            if item.get("code"):
+                implementation = str(item["code"])
+                implementation_language = str(item.get("language") or "")
+                break
     expected = ""
     if exercise and exercise.cases:
         first = exercise.cases[0]
@@ -118,6 +188,9 @@ def blueprint_for(topic: CurriculumTopic, exercise: CodingExercise | None = None
         ],
         "skeleton": skeleton,
         "implementation": implementation,
+        "implementation_language": implementation_language,
+        "has_code": bool(implementation),
+        "line_explanations": explain_lines(implementation),
         "line_notes": [
             f"Important idea: {point}" for point in points
         ] + [f"Interviewer expectation: {item}" for item in expectations[:2]],
