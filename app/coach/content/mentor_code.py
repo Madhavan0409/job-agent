@@ -10,7 +10,11 @@ from __future__ import annotations
 
 from typing import Any
 
-IMPLEMENTATIONS: dict[str, dict[str, Any]] = {
+from app.coach.content.mentor_code_apps import IMPLEMENTATIONS as _APPS
+from app.coach.content.mentor_code_core import IMPLEMENTATIONS as _CORE
+from app.coach.content.mentor_code_ml import IMPLEMENTATIONS as _ML
+
+_BASE: dict[str, dict[str, Any]] = {
     "python-decorators": {
         "language": "Python",
         "code": """import functools
@@ -213,7 +217,18 @@ print(eda([{"a": 1, "b": 2}, {"a": 3, "b": None}]))""",
     },
     "sql-window-functions": {
         "language": "SQL",
-        "code": """SELECT customer,
+        "code": """CREATE TABLE orders (
+    id INTEGER PRIMARY KEY,
+    customer TEXT,
+    amount REAL,
+    created_at TEXT
+);
+INSERT INTO orders VALUES
+    (1, 'Asha', 100, '2026-01-01'),
+    (2, 'Asha', 250, '2026-01-02'),
+    (3, 'Ravi', 300, '2026-01-03');
+
+SELECT customer,
        amount,
        SUM(amount) OVER (PARTITION BY customer ORDER BY created_at) AS running_total,
        RANK() OVER (PARTITION BY customer ORDER BY amount DESC) AS amount_rank
@@ -230,3 +245,6 @@ def read_item(item_id: int, q: str | None = None):
     return {"item_id": item_id, "q": q}""",
     },
 }
+
+# Hand-written entries win over the generated registries.
+IMPLEMENTATIONS: dict[str, dict[str, Any]] = {**_CORE, **_ML, **_APPS, **_BASE}
