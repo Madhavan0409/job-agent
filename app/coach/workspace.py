@@ -18,7 +18,7 @@ NOTEBOOK_TRACKS = {
     "data_science", "machine_learning", "deep_learning", "math_stats",
     "nlp", "computer_vision", "reinforcement_learning", "multimodal",
 }
-PROJECT_TRACKS = {"generative_ai", "ai_agents", "backend", "mlops", "cloud_devops"}
+PROJECT_TRACKS = {"generative_ai", "ai_agents", "backend", "mlops", "cloud_devops", "projects"}
 
 
 def lesson_dir(slug: str) -> Path:

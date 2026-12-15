@@ -15,6 +15,8 @@ from app.coach.content.mentor_code_core import IMPLEMENTATIONS as _CORE
 from app.coach.content.mentor_code_cs import IMPLEMENTATIONS as _CS
 from app.coach.content.mentor_code_langs import IMPLEMENTATIONS as _LANGS
 from app.coach.content.mentor_code_ml import IMPLEMENTATIONS as _ML
+from app.coach.content.mentor_code_proj_a import IMPLEMENTATIONS as _PROJ_A
+from app.coach.content.mentor_code_proj_b import IMPLEMENTATIONS as _PROJ_B
 from app.coach.content.mentor_code_ui import IMPLEMENTATIONS as _UI
 
 _BASE: dict[str, dict[str, Any]] = {
@@ -254,6 +256,8 @@ IMPLEMENTATIONS: dict[str, dict[str, Any]] = {
     **_CS,
     **_LANGS,
     **_UI,
+    **_PROJ_A,
+    **_PROJ_B,
     **_CORE,
     **_ML,
     **_APPS,
