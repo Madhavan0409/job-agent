@@ -12,7 +12,10 @@ from typing import Any
 
 from app.coach.content.mentor_code_apps import IMPLEMENTATIONS as _APPS
 from app.coach.content.mentor_code_core import IMPLEMENTATIONS as _CORE
+from app.coach.content.mentor_code_cs import IMPLEMENTATIONS as _CS
+from app.coach.content.mentor_code_langs import IMPLEMENTATIONS as _LANGS
 from app.coach.content.mentor_code_ml import IMPLEMENTATIONS as _ML
+from app.coach.content.mentor_code_ui import IMPLEMENTATIONS as _UI
 
 _BASE: dict[str, dict[str, Any]] = {
     "python-decorators": {
@@ -247,4 +250,12 @@ def read_item(item_id: int, q: str | None = None):
 }
 
 # Hand-written entries win over the generated registries.
-IMPLEMENTATIONS: dict[str, dict[str, Any]] = {**_CORE, **_ML, **_APPS, **_BASE}
+IMPLEMENTATIONS: dict[str, dict[str, Any]] = {
+    **_CS,
+    **_LANGS,
+    **_UI,
+    **_CORE,
+    **_ML,
+    **_APPS,
+    **_BASE,
+}
