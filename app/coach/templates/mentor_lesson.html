@@ -1,0 +1,156 @@
+{% extends "base.html" %}
+{% block title %}{{ topic.title }} · Mentor{% endblock %}
+{% block head %}<link rel="stylesheet" href="/coach-static/coach.css">{% endblock %}
+{% block content %}
+{% set coach_page = 'mentor' %}
+{% include "partials/coach_nav.html" %}
+
+<section class="coach-hero">
+  <div>
+    <span class="pill accent">{{ topic.track|track_label }}</span>
+    <span class="pill">{{ topic.level }}</span>
+    <span class="pill {{ 'good' if blueprint.depth == 'full' else '' }}">{{ 'full blueprint' if blueprint.depth == 'full' else 'guided skeleton' }}</span>
+    <h1 style="margin-top:8px">{{ topic.title }}</h1>
+    <p>{{ topic.summary }}</p>
+  </div>
+  <div class="hero-actions">
+    <div class="pill">{{ summary.percent }}% complete</div>
+    <div class="pill">Stage: {{ summary.stage }}</div>
+  </div>
+</section>
+
+<div class="split">
+  <div class="stack">
+    <div class="card">
+      <h2>1. Introduction</h2>
+      <p>{{ blueprint.intro }}</p>
+      <h3>What it is</h3><p>{{ blueprint.what }}</p>
+      <h3>Why it is used</h3><p>{{ blueprint.why }}</p>
+      <h3>Where it is used</h3>
+      <ul>{% for item in blueprint.where %}<li>{{ item }}</li>{% endfor %}</ul>
+    </div>
+
+    <div class="card">
+      <h2>2. How it works</h2>
+      <ul>{% for point in blueprint.how %}<li>{{ point }}</li>{% endfor %}</ul>
+      <h3>Architecture / workflow</h3>
+      <ol class="small">{% for step in blueprint.architecture %}<li>{{ step }}</li>{% endfor %}</ol>
+    </div>
+
+    <div class="card">
+      <h2>3. Core skeleton</h2>
+      <pre class="text">{{ blueprint.skeleton }}</pre>
+      <h3>Run it</h3>
+      <pre class="text">{{ blueprint.run_command }}</pre>
+      <h3>Expected output</h3>
+      <pre class="text">{{ blueprint.expected_output }}</pre>
+    </div>
+
+    <div class="card">
+      <h2>4. Complete implementation</h2>
+      <p class="muted small">Try the task first. Open this only when you are stuck or finished.</p>
+      {% if blueprint.implementation %}
+      <details>
+        <summary>Show the reference implementation</summary>
+        <pre class="text" style="margin-top:8px">{{ blueprint.implementation }}</pre>
+      </details>
+      {% else %}
+      <div class="empty">No runnable implementation is authored for this concept yet. The challenge below is the exercise.</div>
+      {% endif %}
+      <h3>Important parts</h3>
+      <ul>{% for note in blueprint.line_notes %}<li>{{ note }}</li>{% endfor %}</ul>
+    </div>
+
+    <div class="card">
+      <h2>5. Practice</h2>
+      <p><strong>Your task:</strong> {{ blueprint.exercise }}</p>
+      {% if exercise %}<p class="muted small">Exercise: {{ exercise.title }} ({{ exercise.difficulty }})</p>{% endif %}
+      <h3>Common errors</h3>
+      <ul>{% for item in blueprint.common_errors %}<li>{{ item }}</li>{% endfor %}</ul>
+      <h3>Modifications to try</h3>
+      <ul>{% for item in blueprint.modifications %}<li>{{ item }}</li>{% endfor %}</ul>
+    </div>
+
+    <div class="card">
+      <h2>6. Independent challenge</h2>
+      <p>{{ blueprint.challenge }}</p>
+    </div>
+
+    {% if blueprint.interview %}
+    <div class="card">
+      <h2>7. Interview questions</h2>
+      <ul>
+        {% for item in blueprint.interview %}
+        <li>{{ item.q }}
+          {% if item.company %}<span class="pill">{{ item.company }}</span>{% endif %}
+          {% if item.evidence %}<span class="pill {{ 'good' if item.evidence == 'VERIFIED' else ('warn' if item.evidence == 'REPORTED' else '') }}">{{ item.evidence|replace('_', ' ') }}</span>{% endif %}
+        </li>
+        {% endfor %}
+      </ul>
+      <p class="muted small">COMMON PATTERN is a widely reported style, not a claim that the company asked this exact question.</p>
+    </div>
+    {% endif %}
+  </div>
+
+  <div class="stack">
+    <div class="card">
+      <h2>Your turn</h2>
+      {% if summary.stage == 'done' %}
+      <div class="callout good">Lesson complete. Revisit the challenge or reset to practise again.</div>
+      {% elif summary.stage in ['task2', 'assessment'] %}
+      <p class="small">Explain the concept in your own words. Score needed: 70.</p>
+      <form method="post" action="/coach/mentor/{{ topic.slug }}">
+        <input type="hidden" name="action" value="explain">
+        <textarea class="answer-box" name="answer" placeholder="Definition, mechanism, trade-off, example...">{{ answer }}</textarea>
+        <button class="btn primary" type="submit" style="margin-top:8px">Submit explanation</button>
+      </form>
+      {% else %}
+      <p class="small">Write the code for this stage: <strong>{{ summary.stage }}</strong>.
+        {% if exercise %}It must pass the exercise tests.{% else %}It must run without errors.{% endif %}</p>
+      <form method="post" action="/coach/mentor/{{ topic.slug }}">
+        <input type="hidden" name="action" value="code">
+        <textarea class="answer-box mono" name="code" style="min-height:220px" placeholder="# your code">{{ code }}</textarea>
+        <button class="btn primary" type="submit" style="margin-top:8px">Run and review</button>
+      </form>
+      {% endif %}
+      <form method="post" action="/coach/mentor/{{ topic.slug }}" data-confirm="Reset this lesson?" style="margin-top:10px">
+        <input type="hidden" name="action" value="reset">
+        <button class="btn small" type="submit">Reset lesson</button>
+      </form>
+    </div>
+
+    {% if review %}
+    <div class="card">
+      <h3>{{ 'Passed' if review.passed else 'Not yet' }}</h3>
+      <p class="small">{{ review.message }}</p>
+      {% if review.details and review.details.feedback %}
+      <pre class="text">{{ review.details.feedback }}</pre>
+      {% endif %}
+    </div>
+    {% endif %}
+
+    <div class="card">
+      <h3>Lesson files</h3>
+      <ul class="small">
+        {% for name in files %}
+        <li><a href="/coach/mentor/{{ topic.slug }}/file/{{ name }}">{{ name }}</a></li>
+        {% endfor %}
+      </ul>
+      <p class="muted small">Saved under the runtime data directory, never in Git.</p>
+    </div>
+
+    <div class="card">
+      <h3>History</h3>
+      {% if summary.history %}
+      <ul class="small">
+        {% for item in summary.history|reverse %}
+        <li><span class="pill {{ 'good' if item.passed else 'bad' }}">{{ item.kind }}</span> {{ item.message }}</li>
+        {% endfor %}
+      </ul>
+      {% else %}
+      <div class="empty">Nothing submitted yet.</div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

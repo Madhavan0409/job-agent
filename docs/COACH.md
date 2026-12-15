@@ -21,6 +21,7 @@ Ollama model. No paid API, no subscription, no telemetry.
 | **Learn** | `/coach/learn` | 566 authored topics across 37 tracks. Each has an explanation, key points, interviewer expectations, misconceptions, real-work usage, and 3 answer levels. |
 | **Scenarios** | `/coach/scenarios` | 3,159 applied problems with rubric feedback, model answers and follow-ups; filter by track, level or text. |
 | **Labs** | `/coach/labs` | Practical DSA labs (trace, three-language implementations, interview prompts) and graded aptitude drills. |
+| **Mentor** | `/coach/mentor` | Interactive lesson per concept: skeleton, implementation, explanation, task with code review, challenge and assessment. Progress requires evidence and resumes where you stopped. |
 | **Skill gaps** | `/coach/gaps` | Skills stated in your stored job listings compared with your profile, ranked by demand and linked to authored topics. |
 | **Revision** | `/coach/revision` | SM-2 style spaced repetition. Grade 0–5 after each recall; the next interval is scheduled from your grade. |
 | **Practice** | `/coach/practice` | 70 runnable coding/SQL exercises with hidden-style tests, complexity notes and an interview narrative. |

@@ -1575,3 +1575,135 @@ async def reasoning_submit(request: Request, session: Session = Depends(get_sess
         quiz_title="Logical reasoning test",
     )
     return render(request, "aptitude_quiz.html", ctx)
+
+
+# --------------------------------------------------------------------------
+# Mentor: one concept at a time, evidence before progress
+# --------------------------------------------------------------------------
+def _mentor_context(
+    session: Session,
+    request: Request,
+    profile,
+    topic,
+    *,
+    review=None,
+    code: str = "",
+    answer: str = "",
+):
+    from app.coach import mentor, workspace
+
+    lesson_session = mentor.start_or_resume(session, profile, topic)
+    exercise = mentor.pick_exercise(session, topic)
+    blueprint = mentor.blueprint_for(topic, exercise)
+    files = workspace.write_lesson(topic, blueprint, exercise)
+    summary = mentor.progress_summary(lesson_session)
+    return _ctx(
+        session,
+        request,
+        profile=profile,
+        topic=topic,
+        lesson_session=lesson_session,
+        exercise=exercise,
+        blueprint=blueprint,
+        files=sorted(files),
+        summary=summary,
+        review=review,
+        code=code,
+        answer=answer,
+    )
+
+
+@router.get("/mentor")
+def mentor_home(request: Request, q: str = "", session: Session = Depends(get_session)):
+    from app.coach import mentor, mentor_routing
+
+    profile = _profile(session)
+    open_session = mentor.latest_open(session, profile.id)
+    resume_topic = (
+        session.get(CurriculumTopic, open_session.topic_id)
+        if open_session and open_session.topic_id
+        else None
+    )
+    intent, subject, results = "", "", []
+    if q.strip():
+        intent, subject = mentor_routing.parse(q)
+        results = mentor_routing.find_topics(session, subject)
+    ctx = _ctx(
+        session,
+        request,
+        profile=profile,
+        open_session=open_session,
+        resume_topic=resume_topic,
+        q=q,
+        intent=intent,
+        subject=subject,
+        results=results,
+    )
+    return render(request, "mentor.html", ctx)
+
+
+@router.get("/mentor/{slug}")
+def mentor_lesson(slug: str, request: Request, session: Session = Depends(get_session)):
+    from app.coach import mentor
+
+    profile = _profile(session)
+    topic = mentor.topic_by_slug(session, slug)
+    if topic is None:
+        raise HTTPException(404, "Concept not found")
+    ctx = _mentor_context(session, request, profile, topic)
+    return render(request, "mentor_lesson.html", ctx)
+
+
+@router.post("/mentor/{slug}")
+def mentor_action(
+    slug: str,
+    request: Request,
+    action: str = Form(""),
+    code: str = Form(""),
+    answer: str = Form(""),
+    session: Session = Depends(get_session),
+):
+    from app.coach import mentor
+
+    profile = _profile(session)
+    topic = mentor.topic_by_slug(session, slug)
+    if topic is None:
+        raise HTTPException(404, "Concept not found")
+
+    if action == "reset":
+        lesson_session = mentor.start_or_resume(session, profile, topic)
+        lesson_session.meta = {"stage": "task1", "passed": {}, "history": []}
+        lesson_session.ended_at = None
+        session.commit()
+        return _redirect(f"/coach/mentor/{slug}", "Lesson reset to the first task.")
+
+    review = None
+    lesson_session = mentor.start_or_resume(session, profile, topic)
+    if action == "code":
+        exercise = mentor.pick_exercise(session, topic)
+        review = mentor.review_code(lesson_session, exercise, code)
+    elif action == "explain":
+        llm = OllamaClient(get_settings())
+        review = mentor.review_explanation(
+            lesson_session, topic, answer, llm=llm if llm.available else None
+        )
+    else:
+        return _redirect(f"/coach/mentor/{slug}", "Choose a task first.", error=True)
+
+    session.commit()
+    ctx = _mentor_context(
+        session, request, profile, topic, review=review, code=code, answer=answer
+    )
+    return render(request, "mentor_lesson.html", ctx)
+
+
+@router.get("/mentor/{slug}/file/{name:path}")
+def mentor_file(slug: str, name: str, session: Session = Depends(get_session)):
+    from fastapi.responses import FileResponse
+
+    from app.coach import workspace
+
+    path = workspace.read_file(slug, name)
+    if path is None:
+        raise HTTPException(404, "File not found")
+    return FileResponse(path, filename=path.name)

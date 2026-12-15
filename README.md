@@ -107,6 +107,7 @@ job the agent discovered can become a preparation plan without any copy-paste.
   trace tables, Python + C++ + Java side by side, interview prompts) and
   aptitude notes plus graded multiple-choice drills. Python runs in the sandbox;
   C++ and Java are shown for review.
+- **Mentor**: an interactive lesson for every concept - introduction, architecture, core skeleton, complete implementation, line notes, expected output, task, common errors, modifications, independent challenge and interview questions. The lesson advances only when your code runs or your explanation scores; the last unfinished lesson resumes automatically.
 - **Answer scoring** on a fixed rubric — technical 35%, conceptual 20%,
   practical 20%, clarity 15%, structure 10% — with hard caps so keyword-stuffed
   or very short answers cannot score well. Every score lists what you covered,
@@ -199,6 +200,7 @@ python -m app.cli serve
 | <http://127.0.0.1:8077/import> | Import URL | Score one public job URL you found yourself |
 | <http://127.0.0.1:8077/coach> | **Interview Coach** | Learn, practice, mock interviews, company research, job plans |
 | <http://127.0.0.1:8077/coach/scenarios> | **Scenario Lab** | Applied multi-constraint problems with rubric feedback |
+| <http://127.0.0.1:8077/coach/mentor> | **Mentor** | Interactive per-concept lessons with code review and resume |
 | <http://127.0.0.1:8077/runs> | Runs | History of discovery and search runs |
 
 ### Install it as an app

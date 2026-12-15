@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% block title %}Mentor · Interview Coach{% endblock %}
+{% block head %}<link rel="stylesheet" href="/coach-static/coach.css">{% endblock %}
+{% block content %}
+{% set coach_page = 'mentor' %}
+{% include "partials/coach_nav.html" %}
+
+<section class="coach-hero">
+  <div>
+    <h1>Mentor</h1>
+    <p>Learn one concept at a time by building it. You get the skeleton, the explanation and a task;
+      the lesson advances only when your code runs or your explanation scores.</p>
+  </div>
+</section>
+
+{% if resume_topic %}
+<div class="callout" style="margin-bottom:16px">
+  <strong>Unfinished lesson:</strong> <a href="/coach/mentor/{{ resume_topic.slug }}">{{ resume_topic.title }}</a>
+  - pick it up where you left off.
+</div>
+{% endif %}
+
+<div class="card">
+  <h2>What do you want to learn?</h2>
+  <form method="get" action="/coach/mentor" class="filters">
+    <input type="text" name="q" value="{{ q }}" placeholder="Teach me Python decorators" autofocus>
+    <button class="btn primary" type="submit">Go</button>
+  </form>
+  <p class="muted small">Examples: “teach me embeddings”, “give me the skeleton for linear regression”,
+    “test my understanding of RAG”.</p>
+</div>
+
+{% if q %}
+<div class="card" style="margin-top:16px">
+  <h2>Matches for “{{ subject or q }}”</h2>
+  {% if results %}
+  <table class="table">
+    <thead><tr><th>Concept</th><th>Track</th><th>Level</th><th></th></tr></thead>
+    <tbody>
+      {% for row in results %}
+      <tr>
+        <td><strong>{{ row.title }}</strong></td>
+        <td class="small">{{ row.track|track_label }}</td>
+        <td class="small">{{ row.level }}</td>
+        <td><a class="btn small primary" href="/coach/mentor/{{ row.slug }}">Start</a></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <div class="empty">No concept matched. Try a shorter phrase, for example “decorators” or “RAG”.</div>
+  {% endif %}
+</div>
+{% endif %}
+
+<div class="card" style="margin-top:16px">
+  <h3>How progress works</h3>
+  <ul class="small">
+    <li>Reading the lesson never advances it.</li>
+    <li>A code task passes only when the code runs (and matches the expected output when one is defined).</li>
+    <li>An explanation task passes at a rubric score of {{ 70 }} or more.</li>
+    <li>The lesson is done only after the challenge and the assessment.</li>
+  </ul>
+</div>
+{% endblock %}
