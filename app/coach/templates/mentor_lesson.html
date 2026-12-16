@@ -30,6 +30,31 @@
       <ul>{% for item in blueprint.where %}<li>{{ item }}</li>{% endfor %}</ul>
     </div>
 
+    {% if blueprint.reading_guide or blueprint.glossary %}
+    <div class="card">
+      <h2>Before you start</h2>
+      {% if blueprint.reading_guide %}
+      <h3>How to read code</h3>
+      <ol class="small">{% for item in blueprint.reading_guide %}<li>{{ item }}</li>{% endfor %}</ol>
+      {% endif %}
+      {% if blueprint.glossary %}
+      <h3>Words in this lesson</h3>
+      <table class="table">
+        <thead><tr><th>Word</th><th>Plain meaning</th><th>Tiny example</th></tr></thead>
+        <tbody>
+          {% for item in blueprint.glossary %}
+          <tr>
+            <td><strong>{{ item.term }}</strong></td>
+            <td class="small">{{ item.meaning }}</td>
+            <td class="mono small">{{ item.example }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% endif %}
+    </div>
+    {% endif %}
+
     <div class="card">
       <h2>2. How it works</h2>
       <ul>{% for point in blueprint.how %}<li>{{ point }}</li>{% endfor %}</ul>
@@ -58,7 +83,7 @@
           <tr>
             <td class="mono small" style="width:42px">{{ row.line }}</td>
             <td class="mono small">{{ row.code }}</td>
-            <td class="small">{{ row.explanation }}</td>
+            <td class="small">{{ row.explanation }}{% if row.why %}<div class="muted">{{ row.why }}</div>{% endif %}</td>
           </tr>
           {% endfor %}
         </tbody>
@@ -73,6 +98,10 @@
     <div class="card">
       <h2>5. Practice</h2>
       <p><strong>Your task:</strong> {{ blueprint.exercise }}</p>
+      {% if blueprint.practice_steps %}
+      <h3>Do this in order</h3>
+      <ol class="small">{% for item in blueprint.practice_steps %}<li>{{ item }}</li>{% endfor %}</ol>
+      {% endif %}
       {% if exercise %}<p class="muted small">Exercise: {{ exercise.title }} ({{ exercise.difficulty }})</p>{% endif %}
       <h3>Common errors</h3>
       <ul>{% for item in blueprint.common_errors %}<li>{{ item }}</li>{% endfor %}</ul>

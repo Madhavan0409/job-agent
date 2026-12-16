@@ -19,8 +19,12 @@ def test_every_concept_has_a_blueprint():
         for key in (
             "intro", "what", "why", "where", "how", "architecture", "skeleton",
             "line_notes", "exercise", "common_errors", "modifications", "challenge",
+            "reading_guide", "glossary", "practice_steps",
         ):
             assert blueprint[key], (topic["slug"], key)
+        if blueprint["has_code"]:
+            assert blueprint["line_explanations"]
+        assert all("why" in row for row in blueprint["line_explanations"])
 
 
 def test_session_starts_once_and_resumes(session):
@@ -137,3 +141,31 @@ def test_mentor_pages_render_and_review_over_http(client, session):
     download = client.get(f"/coach/mentor/{topic.slug}/file/lesson.py")
     assert download.status_code == 200
     assert download.text.startswith("#")
+
+
+def test_first_step_checks_only_the_first_case(session):
+    seed_all(session)
+    profile = get_or_create_profile(session)
+    topic = session.scalar(select(CurriculumTopic).where(CurriculumTopic.slug == "dsa-arrays"))
+    lesson = mentor.start_or_resume(session, profile, topic)
+    exercise = CodingExercise(
+        slug="mentor-easy-first",
+        title="Double small numbers",
+        track=topic.track,
+        difficulty="beginner",
+        harness="python",
+        entrypoint="solve",
+        cases=[
+            {"args": [1], "expected": 2},
+            {"args": [2], "expected": 4},
+        ],
+    )
+    partial = "def solve(x):\n    return 2 if x == 1 else 0\n"
+
+    first = mentor.review_code(lesson, exercise, partial)
+    assert first["passed"] is True          # only case 1 is checked at task 1
+    assert mentor.stage(lesson) == "task2"
+
+    lesson.meta = {**lesson.meta, "stage": "challenge"}
+    full = mentor.review_code(lesson, exercise, partial)
+    assert full["passed"] is False          # the challenge runs every case
