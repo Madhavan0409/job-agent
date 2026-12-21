@@ -65,6 +65,83 @@ def _notebook(cells: list[tuple[str, str]]) -> str:
     )
 
 
+def _lesson_cells(topic: CurriculumTopic, blueprint: dict[str, Any]) -> list[tuple[str, str]]:
+    """A complete notebook: explanation, skeleton, full code, notes, practice."""
+    cells: list[tuple[str, str]] = [
+        (
+            "markdown",
+            f"# {topic.title}\n\n**Track:** {topic.track} · **Level:** {topic.level}\n\n{topic.summary}",
+        ),
+        (
+            "markdown",
+            f"## 1. What it is\n\n{blueprint.get('what', '')}\n\n"
+            f"## 2. Why it exists\n\n{blueprint.get('why', '')}",
+        ),
+        (
+            "markdown",
+            "## 3. Where it is used\n\n"
+            + "\n".join(f"- {item}" for item in blueprint.get("where") or []),
+        ),
+        (
+            "markdown",
+            "## 4. How it works\n\n"
+            + "\n".join(f"{i}. {item}" for i, item in enumerate(blueprint.get("how") or [], 1)),
+        ),
+        ("markdown", "## 5. Core skeleton\n\nRun this cell first, before changing anything."),
+        ("code", str(blueprint.get("skeleton") or "")),
+        (
+            "markdown",
+            "## 6. Run it\n\n```\n"
+            + str(blueprint.get("run_command", "python lesson.py"))
+            + "\n```\n\n**Expected output**\n\n```\n"
+            + str(blueprint.get("expected_output", ""))
+            + "\n```",
+        ),
+    ]
+    if blueprint.get("implementation"):
+        cells += [
+            (
+                "markdown",
+                "## 7. Complete implementation\n\nTry first. Read this after, with the line notes below.",
+            ),
+            ("code", str(blueprint["implementation"])),
+        ]
+    notes = blueprint.get("line_explanations") or []
+    if notes:
+        cells.append(
+            (
+                "markdown",
+                "## 8. Line notes\n\n"
+                + "\n".join(
+                    f"- line {row['line']}: {row['explanation']}" for row in notes[:15]
+                ),
+            )
+        )
+    cells += [
+        ("markdown", f"## 9. Exercise\n\n{blueprint.get('exercise', '')}"),
+        (
+            "markdown",
+            "## 10. Common errors\n\n"
+            + "\n".join(f"- {item}" for item in blueprint.get("common_errors") or []),
+        ),
+        (
+            "markdown",
+            "## 11. Modifications to try\n\n"
+            + "\n".join(f"- {item}" for item in blueprint.get("modifications") or []),
+        ),
+        ("markdown", f"## 12. Independent challenge\n\n{blueprint.get('challenge', '')}"),
+    ]
+    if blueprint.get("interview"):
+        cells.append(
+            (
+                "markdown",
+                "## 13. Interview questions\n\n"
+                + "\n".join(f"- {item['q']}" for item in blueprint["interview"]),
+            )
+        )
+    return cells
+
+
 def write_lesson(
     topic: CurriculumTopic,
     blueprint: dict[str, Any],
@@ -83,7 +160,11 @@ def write_lesson(
             f"## Why\n\n{topic.explanation}\n\n"
             f"## Run\n\n```\n{blueprint.get('run_command', 'python lesson.py')}\n```\n"
         ),
-        "lesson.py": header + str(blueprint.get("skeleton") or ""),
+        "lesson.py": header + str(blueprint.get("skeleton") or "")
+        + "\n\n# ---- Exercise ----\n"
+        + "".join(f"# {line}\n" for line in str(blueprint.get("exercise") or "").splitlines())
+        + "\n# ---- Challenge ----\n"
+        + "".join(f"# {line}\n" for line in str(blueprint.get("challenge") or "").splitlines()),
     }
     solution = str(blueprint.get("implementation") or "")
     if solution:
@@ -92,14 +173,7 @@ def write_lesson(
             f"# Try the challenge before reading this.\n\n{solution}\n"
         )
     if topic.track in NOTEBOOK_TRACKS:
-        files["lesson.ipynb"] = _notebook(
-            [
-                ("markdown", f"# {topic.title}\n\n{topic.summary}"),
-                ("markdown", f"## Why\n\n{topic.explanation}"),
-                ("code", str(blueprint.get("skeleton") or "")),
-                ("markdown", f"## Exercise\n\n{blueprint.get('exercise', '')}"),
-            ]
-        )
+        files["lesson.ipynb"] = _notebook(_lesson_cells(topic, blueprint))
     if topic.track in PROJECT_TRACKS:
         files["project/README.md"] = (
             f"# {topic.title} project\n\n{blueprint.get('intro', topic.summary)}\n\n"

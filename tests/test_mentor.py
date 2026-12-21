@@ -115,6 +115,13 @@ def test_workspace_files_are_generated_and_downloads_are_allowlisted(session):
     files = workspace.write_lesson(topic, mentor.blueprint_for(topic), None)
     assert "lesson.py" in files
     assert "lesson.ipynb" in files
+    import json
+
+    notebook = json.loads(files["lesson.ipynb"])
+    assert len(notebook["cells"]) >= 8
+    joined = "\n".join("".join(cell["source"]) for cell in notebook["cells"])
+    assert "Complete implementation" in joined
+    assert "Independent challenge" in joined
     assert workspace.read_file(topic.slug, "lesson.py") is not None
     assert workspace.read_file(topic.slug, "../job-agent.db") is None
     assert workspace.read_file(topic.slug, "not-allowed.txt") is None
