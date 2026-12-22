@@ -194,9 +194,17 @@
       {% if evaluation %}
       <div style="margin-top:18px">
         <div class="row" style="align-items:flex-start; gap:18px">
+          {% if evaluation.score is not none %}
           <div class="score-ring {{ evaluation.score|score_class }}">{{ evaluation.score|round|int }}</div>
+          {% else %}
+          <div class="pill">Not scored - self-check only</div>
+          {% endif %}
           <div style="flex:1">
             <h3 style="margin:0 0 8px">Feedback <span class="muted small">({{ evaluation.evaluator }})</span></h3>
+            {% if evaluation.checklist %}
+            <h3>Self-check</h3>
+            <ul class="small">{% for item in evaluation.checklist %}<li>{{ item }}</li>{% endfor %}</ul>
+            {% endif %}
             <div class="dims">
               {% for key, value in evaluation.dimensions.items() %}
               <div class="dim">
@@ -258,7 +266,7 @@
         <tbody>
           {% for attempt in attempts %}
           <tr>
-            <td><span class="score {{ attempt.get('evaluation', {}).get('score', 0)|score_class }}">{{ attempt.get('evaluation', {}).get('score', 0)|round|int }}%</span></td>
+            <td><span class="score {{ (attempt.get('evaluation', {}).get('score') or 0)|score_class }}">{{ (attempt.get('evaluation', {}).get('score') or 0)|round|int }}%</span></td>
             <td class="muted small">{{ attempt.get('when', '') }}</td>
           </tr>
           {% endfor %}

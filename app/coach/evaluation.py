@@ -237,7 +237,7 @@ def _negated_claim(text: str, phrase: str) -> bool:
 
 @dataclass
 class Evaluation:
-    score: float
+    score: float | None
     dimensions: dict[str, float]
     correct_points: list[str] = field(default_factory=list)
     missing_points: list[str] = field(default_factory=list)
@@ -247,6 +247,7 @@ class Evaluation:
     followup: str = ""
     evaluator: str = "rubric"
     notes: list[str] = field(default_factory=list)
+    checklist: list[str] = field(default_factory=list)
 
     def as_dict(self) -> dict[str, Any]:
         return {
@@ -260,6 +261,7 @@ class Evaluation:
             "followup": self.followup,
             "evaluator": self.evaluator,
             "notes": self.notes,
+            "checklist": self.checklist,
         }
 
 
@@ -283,7 +285,7 @@ def _question_dict(question: QuestionBankItem | dict[str, Any]) -> dict[str, Any
     }
 
 
-def evaluate_answer(
+def _legacy_rubric(
     question: QuestionBankItem | dict[str, Any],
     answer: str,
     *,
@@ -547,3 +549,130 @@ def load_feedback(raw: str) -> dict[str, Any]:
         return json.loads(raw) if raw else {}
     except json.JSONDecodeError:
         return {}
+
+
+# ---------------------------------------------------------------------------
+# Model-judged evaluation (the active implementation)
+# ---------------------------------------------------------------------------
+def _checklist(question: dict[str, Any]) -> list[str]:
+    points = list(question.get("must_mention") or question.get("keywords") or [])
+    wrong = list(question.get("common_wrong") or question.get("avoid") or [])
+    items = [f"Can you explain: {point}?" for point in points[:8]]
+    items += [f"Check that you did NOT claim: {claim}" for claim in wrong[:4]]
+    return items or ["State a definition, the mechanism, a trade-off and one example."]
+
+
+def _self_check(question: dict[str, Any]) -> Evaluation:
+    return Evaluation(
+        score=None,
+        dimensions={},
+        improved_answer=question.get("interview_answer", ""),
+        followup=(question.get("followups") or [""])[0],
+        evaluator="self-check",
+        notes=["No judge model is available, so no score is shown. Use this checklist."],
+        checklist=_checklist(question),
+    )
+
+
+def _style_dimensions(answer: str) -> tuple[float, float]:
+    """Clarity and structure only. They never decide correctness."""
+    text = _norm(answer)
+    words = _words(answer)
+    sentences = _sentences(answer)
+    word_count = len(words)
+    average_length = word_count / max(1, len(sentences))
+    clarity = 72.0
+    if average_length < 7:
+        clarity -= 12
+    elif average_length > 30:
+        clarity -= 15
+    clarity -= min(15, sum(text.count(filler) for filler in FILLERS) * 4)
+    if re.search(r"\bi\b", answer):
+        clarity -= 5
+    if word_count > 450:
+        clarity -= 8
+    if "\n" in answer:
+        clarity += 5
+    clarity = _clamp(clarity)
+
+    ordered = sum(1 for marker in ORDER_MARKERS if marker in text)
+    star = sum(1 for marker in STAR_MARKERS if marker in text)
+    limitation = any(marker in text for marker in LIMITATION_MARKERS)
+    structure = 38.0 + min(24, ordered * 8) + min(16, star * 4)
+    structure += 8 if limitation else 0
+    structure += 7 if "\n" in answer else 0
+    structure += 10 if 55 <= word_count <= 300 else 0
+    return clarity, _clamp(structure)
+
+
+def evaluate_answer(
+    question: QuestionBankItem | dict[str, Any],
+    answer: str,
+    *,
+    llm: Any | None = None,
+    judge: Any | None = None,
+) -> Evaluation:
+    """Judge correctness with a model against the question's reference points.
+
+    Keyword counts never decide correctness. Without a judge the result is a
+    self-check checklist with ``score=None`` - never a made-up number.
+    """
+    q = _question_dict(question)
+    answer = (answer or "").strip()
+    words = _words(answer)
+
+    if not words:
+        return Evaluation(
+            score=None,
+            dimensions={},
+            missing_points=list(q.get("must_mention") or []),
+            improved_answer=q.get("interview_answer", ""),
+            followup=(q.get("followups") or [""])[0],
+            evaluator="self-check",
+            notes=["No answer submitted."],
+            checklist=_checklist(q),
+        )
+
+    if judge is None and llm is not None and hasattr(llm, "generate_json"):
+        from app.coach.judge import OllamaJudge
+
+        judge = OllamaJudge(client=llm)
+    if judge is None:
+        return _self_check(q)
+
+    data = judge.judge(q, answer)
+    if not data:
+        result = _self_check(q)
+        result.notes.append("The judge model did not return a usable result, so no score is shown.")
+        return result
+
+    covered = data.get("covered") or []
+    errors = data.get("factual_errors") or []
+    missing = data.get("missing") or []
+    total = len(covered) + len(missing)
+    base = (100 * len(covered) / total) if total else (0.0 if errors else 50.0)
+    score = _clamp(base - 30 * len(errors))
+    if len(words) < 15:
+        score = min(score, 25.0)
+
+    clarity, structure = _style_dimensions(answer)
+    dimensions = {
+        "technical": round(score, 1),
+        "conceptual": round(score, 1),
+        "practical": round(score, 1),
+        "clarity": round(clarity, 1),
+        "structure": round(structure, 1),
+    }
+    notes = [f"Still missing: {', '.join(missing[:3])}."] if missing else []
+    return Evaluation(
+        score=round(score, 1),
+        dimensions=dimensions,
+        correct_points=[f"Covered: {item}" for item in covered[:8]],
+        missing_points=missing[:8],
+        incorrect_points=errors[:8],
+        corrections=[f"Correct this: {item}" for item in errors[:6]],
+        improved_answer=q.get("interview_answer", ""),
+        followup=data.get("why_followup") or (q.get("followups") or [""])[0],
+        evaluator=f"judge:{judge.name}",
+        notes=notes,
+    )

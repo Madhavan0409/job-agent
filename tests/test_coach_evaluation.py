@@ -1,13 +1,41 @@
-"""Evaluation rubric behaviour: weights, caps and anti-memorisation gates."""
+"""Evaluation contract: weights, no score without a judge, judge-based correctness."""
 
 from __future__ import annotations
 
 import pytest
 
 from app.coach.content import QUESTIONS
+from app.coach.content.answer_eval_set import RAG_QUESTION
 from app.coach.evaluation import DIMENSION_LABELS, WEIGHTS, evaluate_answer
 
 RAG = next(q for q in QUESTIONS if q["slug"] == "genai-what-is-rag")
+
+
+class FakeJudge:
+    name = "fake"
+
+    def judge(self, question, answer):
+        low = answer.lower()
+        if "retrain" in low or "fine-tun" in low:
+            return {
+                "covered": [],
+                "factual_errors": ["RAG does not retrain the model weights on documents."],
+                "missing": ["retrieval", "context"],
+                "why_followup": "What changes at query time?",
+            }
+        if len(answer.split()) < 6:
+            return {
+                "covered": [],
+                "factual_errors": [],
+                "missing": ["the mechanism"],
+                "why_followup": "Can you say more?",
+            }
+        return {
+            "covered": list(question.get("must_mention") or [])[:4],
+            "factual_errors": [],
+            "missing": [],
+            "why_followup": "How would you evaluate it?",
+        }
 
 
 def test_weights_match_the_specification():
@@ -22,81 +50,21 @@ def test_weights_match_the_specification():
     assert set(DIMENSION_LABELS) == set(WEIGHTS)
 
 
-def test_empty_answer_scores_zero():
+def test_empty_answer_has_no_score_and_a_checklist():
     result = evaluate_answer(RAG, "")
-    assert result.score == 0.0
+    assert result.score is None
     assert "No answer submitted." in result.notes
+    assert result.checklist
     assert result.improved_answer
 
 
-def test_very_short_answer_is_capped():
-    result = evaluate_answer(RAG, "RAG retrieves documents for the model.")
-    assert result.score <= 25.0
-    assert any("too short" in note for note in result.notes)
-
-
-def test_short_but_meaningful_answer_is_capped_below_excellent():
-    answer = (
-        "RAG retrieves relevant chunks with embeddings and puts them in the prompt, so the answer is grounded "
-        "in my documents and can cite them."
-    )
-    result = evaluate_answer(RAG, answer)
-    assert result.score <= 55.0
-    assert any("definition" in item.lower() for item in result.corrections)
-
-
-def test_keyword_stuffing_does_not_score_high():
-    answer = (
-        "Retrieval chunks grounding retrieval chunks grounding retrieval chunks grounding retrieval chunks "
-        "grounding retrieval chunks grounding retrieval chunks grounding retrieval chunks grounding retrieval "
-        "chunks grounding retrieval chunks grounding retrieval chunks grounding retrieval chunks grounding "
-        "retrieval chunks grounding retrieval chunks grounding retrieval chunks grounding."
-    )
-    result = evaluate_answer(RAG, answer)
-    assert result.score <= 65.0
-    assert any("recalled keywords" in note for note in result.notes)
-
-
-def test_missing_key_concepts_caps_the_technical_dimension():
-    answer = (
-        "I think RAG is a way to fine-tune the model on my own documents by training it with new data. "
-        "It changes the weights so the model remembers my files. It is always better than prompting because "
-        "the model then knows everything about my company and never hallucinates."
-    )
-    result = evaluate_answer(RAG, answer)
-    assert result.score <= 60.0
-    assert result.missing_points
-    assert result.incorrect_points
-
-
-def test_strong_structured_answer_scores_well():
-    answer = (
-        "RAG, retrieval-augmented generation, separates what the model knows from what it can look up. "
-        "At ingestion I chunk documents, embed them and store the vectors with metadata. At query time I embed "
-        "the question, retrieve the top chunks, optionally rerank, and put them in the prompt so the answer is "
-        "grounded and can cite sources. For example, in my citation project I chunked PDFs and showed the source "
-        "snippet next to each claim, which made wrong answers easy to spot. However, it does not eliminate "
-        "hallucination: if retrieval misses the right chunk, the model can still answer confidently from its "
-        "weights. That is why I evaluate recall@k separately from answer quality."
-    )
-    result = evaluate_answer(RAG, answer)
-    assert result.score >= 75.0
-    assert result.dimensions["technical"] >= 80
-    assert result.correct_points
-    assert result.improved_answer
-
-
-def test_copying_the_model_answer_is_flagged():
-    result = evaluate_answer(RAG, RAG["interview_answer"])
-    assert any("closely matches the model answer" in note for note in result.notes)
-
-
-def test_every_dimension_is_present_and_bounded():
-    result = evaluate_answer(RAG, RAG["advanced_answer"])
-    assert set(result.dimensions) == set(WEIGHTS)
-    for value in result.dimensions.values():
-        assert 0.0 <= value <= 100.0
-    assert 0.0 <= result.score <= 100.0
+def test_without_a_judge_there_is_no_score_only_a_checklist():
+    result = evaluate_answer(RAG_QUESTION, "RAG retrieves documents for the model.")
+    assert result.score is None
+    assert result.evaluator == "self-check"
+    assert result.dimensions == {}
+    assert result.checklist
+    assert any("retrain" in item.lower() for item in result.checklist)
 
 
 def test_followup_is_always_offered():
@@ -104,26 +72,41 @@ def test_followup_is_always_offered():
     assert result.followup.strip()
 
 
-def test_company_question_without_must_mention_uses_keywords():
-    company_question = {
-        "prompt": "How would you evaluate a RAG pipeline?",
-        "simple_answer": "",
-        "interview_answer": "Measure retrieval and generation separately.",
-        "advanced_answer": "",
-        "keywords": ["recall", "precision", "faithfulness"],
-        "must_mention": [],
-        "avoid": [],
-        "common_wrong": [],
-        "example": "",
-        "followups": ["Which metric first?"],
-        "kind": "company",
-        "answer_structure": "definition-working-example",
-        "difficulty": "intermediate",
-    }
-    result = evaluate_answer(
-        company_question,
-        "Evaluate retrieval with recall and precision, then generation with faithfulness, because they fail "
-        "independently. For example, retrieval can recall the right chunk while the generator still ignores it.",
+def test_judge_scores_a_strong_answer_and_exposes_dimensions():
+    answer = (
+        "RAG retrieves relevant chunks with embeddings and puts them in the prompt as context, "
+        "so the answer is grounded in my documents. The model weights are not updated. "
+        "For example, citations make a wrong answer easy to spot."
     )
-    assert result.score > 0
-    assert result.dimensions["technical"] > 50
+    result = evaluate_answer(RAG, answer, judge=FakeJudge())
+    assert result.score is not None and result.score >= 75
+    assert set(result.dimensions) == set(WEIGHTS)
+    assert result.correct_points
+    assert result.followup == "How would you evaluate it?"
+
+
+def test_the_retraining_claim_loses_to_a_correct_answer():
+    wrong = evaluate_answer(
+        RAG,
+        "RAG retrains the model weights on your documents and fine-tunes the parameters.",
+        judge=FakeJudge(),
+    )
+    right = evaluate_answer(
+        RAG,
+        "RAG retrieves chunks into the prompt as context; the model weights stay unchanged.",
+        judge=FakeJudge(),
+    )
+    assert wrong.incorrect_points
+    assert wrong.score < right.score
+    assert wrong.followup == "What changes at query time?"
+
+
+def test_a_thin_answer_scores_below_a_complete_one():
+    thin = evaluate_answer(RAG, "RAG means retrieval.", judge=FakeJudge())
+    full = evaluate_answer(
+        RAG,
+        "RAG retrieves relevant chunks with embeddings and puts them in the prompt as context. "
+        "The model weights are not updated.",
+        judge=FakeJudge(),
+    )
+    assert thin.score < full.score

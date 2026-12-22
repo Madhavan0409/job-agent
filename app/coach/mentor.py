@@ -459,12 +459,19 @@ def review_explanation(
         "advanced_answer": topic.explanation,
     }
     evaluation = evaluate_answer(question, answer, llm=llm)
-    passed = evaluation.score >= PASS_SCORE
-    message = (
-        f"Score {evaluation.score:.0f}: strong enough to move on."
-        if passed
-        else f"Score {evaluation.score:.0f}. Missing: {', '.join(evaluation.missing_points[:3]) or 'more detail and an example'}."
-    )
+    passed = evaluation.score is not None and evaluation.score >= PASS_SCORE
+    if evaluation.score is None:
+        message = (
+            "No judge model is available, so no score is shown. "
+            "Use the self-check checklist and try again when a model is connected."
+        )
+    elif passed:
+        message = f"Score {evaluation.score:.0f}: strong enough to move on."
+    else:
+        message = (
+            f"Score {evaluation.score:.0f}. Missing: "
+            f"{', '.join(evaluation.missing_points[:3]) or 'more detail and an example'}."
+        )
     _record(
         lesson_session,
         {"stage": stage(lesson_session), "kind": "explanation", "passed": passed, "message": message},

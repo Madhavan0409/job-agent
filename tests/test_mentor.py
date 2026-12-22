@@ -62,6 +62,18 @@ def test_code_task_advances_only_when_it_passes(session):
 
 
 def test_explanation_advances_only_above_the_threshold(session):
+    class StrongJudge:
+        def generate_json(self, prompt, num_predict=320):
+            from app.coach.content import TOPICS as _TOPICS
+
+            topic_row = next(t for t in _TOPICS if t["slug"] == "genai-rag-architecture")
+            return {
+                "covered": list(topic_row["key_points"]),
+                "factual_errors": [],
+                "missing": [],
+                "why_followup": "How would you evaluate it?",
+            }
+
     seed_all(session)
     profile = get_or_create_profile(session)
     topic = session.scalar(select(CurriculumTopic).where(CurriculumTopic.slug == "genai-rag-architecture"))
@@ -77,7 +89,7 @@ def test_explanation_advances_only_above_the_threshold(session):
         "For example, I would measure retrieval quality before blaming the answer model. "
         "The main trade-off is latency versus how much context I send."
     )
-    good = mentor.review_explanation(lesson, topic, strong)
+    good = mentor.review_explanation(lesson, topic, strong, llm=StrongJudge())
     assert good["score"] >= 70
     assert good["passed"] is True
     assert mentor.stage(lesson) == "challenge"

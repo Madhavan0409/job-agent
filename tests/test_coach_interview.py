@@ -38,6 +38,15 @@ def test_unknown_format_is_rejected(session):
 
 
 def test_full_interview_flow_persists_and_scores(session):
+    class StrongJudge:
+        def generate_json(self, prompt, num_predict=320):
+            return {
+                "covered": ["retrieval", "context", "the model weights are not updated"],
+                "factual_errors": [],
+                "missing": [],
+                "why_followup": "How would you evaluate it?",
+            }
+
     profile = _profile(session)
     interview = interviewer.create_interview(session, profile, "technical_screen", count=3, seed=11)
     assert interview.status == "active"
@@ -48,9 +57,8 @@ def test_full_interview_flow_persists_and_scores(session):
         question = interviewer.current_question(session, interview)
         assert question is not None
         seen_prompts.append(question["prompt"])
-        # Answer with the authored model answer so the score is meaningful.
         answer = question["interview_answer"]
-        interviewer.submit_answer(session, interview, answer)
+        interviewer.submit_answer(session, interview, answer, llm=StrongJudge())
 
     assert len(set(seen_prompts)) == 3
     assert interview.status == "completed"
@@ -70,10 +78,19 @@ def test_full_interview_flow_persists_and_scores(session):
 
 
 def test_short_answers_create_weak_topics(session):
+    class StrictJudge:
+        def generate_json(self, prompt, num_predict=320):
+            return {
+                "covered": [],
+                "factual_errors": [],
+                "missing": ["the mechanism"],
+                "why_followup": "Can you explain why?",
+            }
+
     profile = _profile(session)
     interview = interviewer.create_interview(session, profile, "technical_screen", count=2, seed=3)
     for _ in range(2):
-        interviewer.submit_answer(session, interview, "I don't know.")
+        interviewer.submit_answer(session, interview, "I don't know.", llm=StrictJudge())
     assert interview.status == "completed"
     assert interview.score < 60
     weak = session.scalars(select(WeakTopic)).all()
@@ -95,9 +112,20 @@ def test_cannot_answer_after_completion(session):
 
 
 def test_finish_early_scores_submitted_answers_only(session):
+    class StrongJudge:
+        def generate_json(self, prompt, num_predict=320):
+            return {
+                "covered": ["python"],
+                "factual_errors": [],
+                "missing": [],
+                "why_followup": "What else?",
+            }
+
     profile = _profile(session)
     interview = interviewer.create_interview(session, profile, "technical_screen", count=5, seed=2)
-    interviewer.submit_answer(session, interview, "Python is a language. For example, it is used for data work.")
+    interviewer.submit_answer(
+        session, interview, "Python is a language. For example, it is used for data work.", llm=StrongJudge()
+    )
     interviewer.finalise(session, interview)
     assert interview.status == "completed"
     answers = session.scalars(

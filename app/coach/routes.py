@@ -368,20 +368,23 @@ def topic_answer(
         raise HTTPException(404, "Question not found for this topic")
 
     llm = OllamaClient(get_settings())
-    evaluation = evaluate_answer(question, answer, llm=llm if llm.available else None)
+    from app.coach.judge import get_judge
+
+    evaluation = evaluate_answer(question, answer, judge=get_judge())
     mistake = (evaluation.missing_points or evaluation.incorrect_points or [""])[0]
 
-    progress.update_topic_result(
-        session, profile.id, topic.id, evaluation.score, mistake=str(mistake)[:300], source="learn"
-    )
-    progress.schedule_revision(
-        session,
-        profile.id,
-        "question",
-        question.id,
-        due_at=utcnow(),
-        note=f"Learn-mode score {evaluation.score:.0f}",
-    )
+    if evaluation.score is not None:
+        progress.update_topic_result(
+            session, profile.id, topic.id, evaluation.score, mistake=str(mistake)[:300], source="learn"
+        )
+        progress.schedule_revision(
+            session,
+            profile.id,
+            "question",
+            question.id,
+            due_at=utcnow(),
+            note=f"Learn-mode score {evaluation.score:.0f}",
+        )
     progress.schedule_revision(
         session,
         profile.id,
@@ -1032,12 +1035,11 @@ def scenario_answer(
     question = _scenario_question(session, question_id)
     topic = session.get(CurriculumTopic, question.topic_id) if question.topic_id else None
 
-    llm = OllamaClient(get_settings())
-    evaluation = evaluate_answer(
-        question, answer, llm=llm if llm.available else None
-    )
+    from app.coach.judge import get_judge
+
+    evaluation = evaluate_answer(question, answer, judge=get_judge())
     mistake = (evaluation.missing_points or evaluation.incorrect_points or [""])[0]
-    if topic is not None:
+    if topic is not None and evaluation.score is not None:
         progress.update_topic_result(
             session,
             profile.id,

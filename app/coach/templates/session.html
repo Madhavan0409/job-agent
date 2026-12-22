@@ -40,9 +40,13 @@
           <h2 style="margin:0 0 4px">Feedback on question {{ last.position }}</h2>
           <div class="muted small">{{ last.prompt }}</div>
         </div>
+        {% if last.evaluator == 'self-check' %}
+        <div class="pill">Not scored</div>
+        {% else %}
         <div class="score-ring {{ last.score|score_class }}" style="width:76px;height:76px;font-size:20px;border-width:5px">
           {{ last.score|round|int }}
         </div>
+        {% endif %}
       </div>
 
       <div class="dims" style="margin-top:14px">
@@ -175,7 +179,8 @@
       <div class="qa">
         <div class="row between">
           <div class="prompt">{{ answer.position }}. {{ answer.prompt }}</div>
-          <span class="score {{ answer.score|score_class }}">{{ answer.score|round|int }}%</span>
+          {% if answer.evaluator == 'self-check' %}<span class="pill">Not scored</span>
+          {% else %}<span class="score {{ answer.score|score_class }}">{{ answer.score|round|int }}%</span>{% endif %}
         </div>
         <details>
           <summary>Your answer and the feedback</summary>
@@ -238,7 +243,11 @@
           {% for item in interview.transcript %}
           <tr>
             <td class="small">{{ item.prompt[:80] }}</td>
-            <td><span class="score {{ item.score|score_class }}">{{ item.score|round|int }}%</span></td>
+            <td>
+              {% if item.score is not none and item.evaluator != 'self-check' %}
+              <span class="score {{ item.score|score_class }}">{{ item.score|round|int }}%</span>
+              {% else %}<span class="pill">Not scored</span>{% endif %}
+            </td>
           </tr>
           {% endfor %}
         </tbody>

@@ -225,6 +225,7 @@ def submit_answer(
 
     payload, topic_id, company_question_id = _load_question(session, ref)
     evaluation = evaluate_answer(payload, answer_text, llm=llm)
+    score = evaluation.score
 
     answer = InterviewAnswer(
         session_id=interview.id,
@@ -233,7 +234,7 @@ def submit_answer(
         position=interview.current_index + 1,
         prompt=payload["prompt"],
         answer_text=(answer_text or "")[:20_000],
-        score=evaluation.score,
+        score=score if score is not None else 0.0,
         dimension_scores=evaluation.dimensions,
         correct_points=evaluation.correct_points,
         missing_points=evaluation.missing_points,
@@ -245,17 +246,17 @@ def submit_answer(
     )
     session.add(answer)
 
-    if topic_id is not None:
+    if topic_id is not None and score is not None:
         mistake = (evaluation.missing_points or evaluation.incorrect_points or [""])[0]
         progress.update_topic_result(
             session,
             interview.profile_id,
             topic_id,
-            evaluation.score,
+            score,
             mistake=str(mistake)[:300],
             source=f"interview:{interview.format}",
         )
-        if evaluation.score < 70:
+        if score < 70:
             progress.schedule_revision(
                 session,
                 interview.profile_id,
@@ -270,8 +271,8 @@ def submit_answer(
                 interview.profile_id,
                 "question",
                 int(ref["id"]),
-                due_at=utcnow() + timedelta(days=1 if evaluation.score < 70 else 4),
-                note=f"Interview score {evaluation.score:.0f}",
+                due_at=utcnow() + timedelta(days=1 if score < 70 else 4),
+                note=f"Interview score {score:.0f}",
             )
 
     interview.current_index += 1
@@ -280,7 +281,8 @@ def submit_answer(
         {
             "position": answer.position,
             "prompt": answer.prompt,
-            "score": answer.score,
+            "score": score,
+            "evaluator": evaluation.evaluator,
             "answered_at": utcnow().isoformat(),
         }
     )
@@ -291,7 +293,7 @@ def submit_answer(
         session.get(LearningProfile, interview.profile_id),
         minutes=3.0,
         questions_answered=1,
-        score=evaluation.score,
+        score=score,
         meta={"last_format": interview.format},
     )
 
@@ -308,12 +310,19 @@ def finalise(session: Session, interview: InterviewSession) -> InterviewSession:
         .where(InterviewAnswer.session_id == interview.id)
         .order_by(InterviewAnswer.position)
     ).all()
-    score, dims = summary_for_session(answers)
-    interview.score = score
+    # A self-check answer has no real score (score 0 is a placeholder), so it
+    # must never be averaged in as if the candidate scored zero.
+    scored = [answer for answer in answers if (answer.evaluator or "") != "self-check"]
+    score, dims = summary_for_session(scored)
+    interview.score = score if scored else None
     interview.dimension_scores = dims
     interview.status = "completed"
     interview.ended_at = utcnow()
-    interview.summary = build_summary(answers, dims, score)
+    interview.summary = (
+        build_summary(scored, dims, score)
+        if scored
+        else "No answers were scored: no judge model was available. Use the self-check checklist on each answer."
+    )
     session.flush()
     return interview
 
