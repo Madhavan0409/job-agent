@@ -125,3 +125,46 @@ def test_logical_reasoning_bank_and_quiz(client):
     page = client.get("/coach/labs/reasoning")
     assert page.status_code == 200
     assert "Logical reasoning test" in page.text
+
+
+def test_generated_questions_are_hidden_by_default(client):
+    page = client.get("/coach/learn/java-basics")
+    assert page.status_code == 200
+    assert "No authored question for this topic yet." in page.text
+
+    full = client.get("/coach/learn/java-basics?include_generated=1")
+    assert full.status_code == 200
+    assert "No authored question for this topic yet." not in full.text
+
+
+def test_generated_scenarios_are_hidden_by_default(client, session):
+    from app.coach.models import QuestionBankItem
+
+    client.get("/coach/scenarios")
+    row = session.scalar(
+        select(QuestionBankItem).where(QuestionBankItem.source == "generated_scenario")
+    )
+    assert row is not None
+    needle = row.prompt[:60]
+
+    default = client.get("/coach/scenarios")
+    assert needle not in default.text
+    full = client.get("/coach/scenarios?include_generated=1")
+    assert needle in full.text
+
+
+def test_the_deep_rag_blueprint_is_full_and_complete():
+    from app.coach.content import TOPICS
+    from app.coach.content.deep_topics import DEEP_BLUEPRINTS, TOPIC_LIST
+    from app.coach.mentor import blueprint_for
+    from types import SimpleNamespace
+
+    assert len(TOPIC_LIST) == 25
+    assert len(DEEP_BLUEPRINTS) >= 1
+    topic = next(t for t in TOPICS if t["slug"] == "genai-rag-architecture")
+    blueprint = blueprint_for(SimpleNamespace(**{"meta": {}, **topic}))
+    assert blueprint["depth"] == "full"
+    for key in ("tradeoffs", "worked_example", "debugging_case", "spoken_answer", "project_drill", "line_explanations"):
+        assert blueprint[key], key
+    assert len(blueprint["followups"]) == 5
+    assert all(item["q"] and item["a"] for item in blueprint["followups"])

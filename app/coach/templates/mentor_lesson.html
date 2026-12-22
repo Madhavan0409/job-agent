@@ -62,6 +62,17 @@
       <ol class="small">{% for step in blueprint.architecture %}<li>{{ step }}</li>{% endfor %}</ol>
     </div>
 
+    {% if blueprint.tradeoffs %}
+    <div class="card">
+      <h2>Trade-offs</h2>
+      <ul>{% for item in blueprint.tradeoffs %}<li>{{ item }}</li>{% endfor %}</ul>
+      {% if blueprint.worked_example %}
+      <h3>Worked example</h3>
+      <p>{{ blueprint.worked_example }}</p>
+      {% endif %}
+    </div>
+    {% endif %}
+
     <div class="card">
       <h2>3. Core skeleton</h2>
       <pre class="text">{{ blueprint.skeleton }}</pre>
@@ -109,10 +120,36 @@
       <ul>{% for item in blueprint.modifications %}<li>{{ item }}</li>{% endfor %}</ul>
     </div>
 
+    {% if blueprint.debugging_case %}
+    <div class="card">
+      <h2>Debug this</h2>
+      <p>{{ blueprint.debugging_case }}</p>
+    </div>
+    {% endif %}
+
     <div class="card">
       <h2>6. Independent challenge</h2>
       <p>{{ blueprint.challenge }}</p>
     </div>
+
+    {% if blueprint.followups %}
+    <div class="card">
+      <h2>Five follow-ups, answered</h2>
+      {% for item in blueprint.followups %}
+      <div class="qa">
+        <div class="prompt">{{ item.q }}</div>
+        <details><summary>Answer</summary><p>{{ item.a }}</p></details>
+      </div>
+      {% endfor %}
+    </div>
+    {% endif %}
+
+    {% if blueprint.spoken_answer %}
+    <div class="card">
+      <h2>60-second spoken answer</h2>
+      <div class="callout">{{ blueprint.spoken_answer }}</div>
+    </div>
+    {% endif %}
 
     {% if blueprint.interview %}
     <div class="card">
@@ -126,6 +163,18 @@
         {% endfor %}
       </ul>
       <p class="muted small">COMMON PATTERN is a widely reported style, not a claim that the company asked this exact question.</p>
+    </div>
+    {% endif %}
+
+    {% if blueprint.project_drill %}
+    <div class="card">
+      <h2>Project drill: why did you build it that way?</h2>
+      {% for item in blueprint.project_drill %}
+      <div class="qa">
+        <div class="prompt">{{ item.q }}</div>
+        <details><summary>Grounded answer</summary><p>{{ item.a }}</p></details>
+      </div>
+      {% endfor %}
     </div>
     {% endif %}
   </div>

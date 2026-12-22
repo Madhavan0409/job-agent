@@ -43,6 +43,10 @@
     </div>
     <div><button class="btn primary" type="submit">Filter</button></div>
   </form>
+  <p class="small">
+    {% if include_generated %}<a href="/coach/scenarios">Hide generated scenarios</a>
+    {% else %}<a href="/coach/scenarios?include_generated=1">Include generated scenarios</a>{% endif %}
+  </p>
 </div>
 
 <div class="card">

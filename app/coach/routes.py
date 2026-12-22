@@ -291,14 +291,20 @@ def topic_detail(
     request: Request,
     q: int | None = None,
     reveal: int = 0,
+    include_generated: int = 0,
     session: Session = Depends(get_session),
 ):
     profile = _profile(session)
     topic = _topic_by_slug(session, slug)
+    statement = select(QuestionBankItem).where(QuestionBankItem.topic_id == topic.id)
+    if not include_generated:
+        # Template-generated practice is hidden by default; the deep,
+        # authored questions are what you see first.
+        statement = statement.where(
+            QuestionBankItem.source.notin_(["generated_from_topic", "generated_scenario"])
+        )
     questions = session.scalars(
-        select(QuestionBankItem)
-        .where(QuestionBankItem.topic_id == topic.id)
-        .order_by(QuestionBankItem.difficulty, QuestionBankItem.id)
+        statement.order_by(QuestionBankItem.difficulty, QuestionBankItem.id)
     ).all()
     selected = None
     if questions:
@@ -337,6 +343,7 @@ def topic_detail(
         exercises=exercises,
         attempts=attempts,
         reveal=bool(reveal),
+        include_generated=include_generated,
         evaluation=None,
         submitted_answer="",
         prev_topic=session.scalar(
@@ -971,10 +978,13 @@ def scenarios_home(
     track: str = "",
     difficulty: str = "",
     q: str = "",
+    include_generated: int = 0,
     session: Session = Depends(get_session),
 ):
     profile = _profile(session)
     statement = select(QuestionBankItem).where(QuestionBankItem.kind == "scenario_lab")
+    if not include_generated:
+        statement = statement.where(QuestionBankItem.source != "generated_scenario")
     if track or difficulty:
         statement = statement.join(
             CurriculumTopic, CurriculumTopic.id == QuestionBankItem.topic_id
@@ -1001,6 +1011,7 @@ def scenarios_home(
         rows=rows,
         total=total,
         filters={"track": track, "difficulty": difficulty, "q": q},
+        include_generated=include_generated,
     )
     return render(request, "scenarios.html", ctx)
 

@@ -24,6 +24,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.coach.coding import run_submission
+from app.coach.content.deep_topics import DEEP_BLUEPRINTS
 from app.coach.content.mentor_code import IMPLEMENTATIONS
 from app.coach.evaluation import evaluate_answer
 from app.coach.models import (
@@ -194,6 +195,27 @@ def explain_lines(code: str) -> list[dict[str, Any]]:
     return rows
 
 
+def _complete(blueprint: dict[str, Any], depth: str) -> dict[str, Any]:
+    """Fill the display-only fields a hand-written blueprint may omit."""
+    result = dict(blueprint)
+    result["depth"] = result.get("depth", depth)
+    code = str(result.get("implementation") or "")
+    result.setdefault("implementation_language", "Python")
+    result["has_code"] = bool(code)
+    result.setdefault("line_explanations", explain_lines(code))
+    result.setdefault("reading_guide", READING_GUIDE)
+    result.setdefault("glossary", glossary_for(code or str(result.get("skeleton") or "")))
+    result.setdefault(
+        "practice_steps",
+        [
+            "Run the code unchanged and read the output.",
+            "Change exactly one value and predict the result first.",
+            "Fix one failure, then re-run everything.",
+        ],
+    )
+    return result
+
+
 def blueprint_for(topic: CurriculumTopic, exercise: CodingExercise | None = None) -> dict[str, Any]:
     """The 16-part lesson for one concept.
 
@@ -202,7 +224,10 @@ def blueprint_for(topic: CurriculumTopic, exercise: CodingExercise | None = None
     """
     stored = (topic.meta or {}).get("mentor")
     if isinstance(stored, dict) and stored:
-        return {**stored, "depth": stored.get("depth", "full")}
+        return _complete(stored, "full")
+    deep = DEEP_BLUEPRINTS.get(topic.slug)
+    if deep:
+        return _complete(deep, "full")
 
     points = list(topic.key_points or [])
     mistakes = list(topic.misconceptions or [])

@@ -108,6 +108,13 @@
 
     <div class="card" id="questions">
       <h2>Interview questions</h2>
+      <p class="small">
+        {% if include_generated %}
+        <a href="/coach/learn/{{ topic.slug }}">Hide generated practice</a>
+        {% else %}
+        <a href="/coach/learn/{{ topic.slug }}?include_generated=1">Include generated practice</a>
+        {% endif %}
+      </p>
       {% if questions %}
       <div class="inline-form" style="margin-bottom:12px">
         {% for item in questions %}
