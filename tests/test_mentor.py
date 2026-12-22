@@ -19,9 +19,12 @@ def test_every_concept_has_a_blueprint():
         for key in (
             "intro", "what", "why", "where", "how", "architecture", "skeleton",
             "line_notes", "exercise", "common_errors", "modifications", "challenge",
-            "reading_guide", "glossary", "practice_steps",
+            "reading_guide", "glossary", "practice_steps", "tradeoffs",
+            "worked_example", "debugging_case", "followups", "spoken_answer",
+            "project_drill",
         ):
             assert blueprint[key], (topic["slug"], key)
+        assert all(item["q"] and item["a"] for item in blueprint["followups"])
         if blueprint["has_code"]:
             assert blueprint["line_explanations"]
         assert all("why" in row for row in blueprint["line_explanations"])

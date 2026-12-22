@@ -216,7 +216,79 @@ def _complete(blueprint: dict[str, Any], depth: str) -> dict[str, Any]:
     return result
 
 
-def blueprint_for(topic: CurriculumTopic, exercise: CodingExercise | None = None) -> dict[str, Any]:
+def _followups(topic: CurriculumTopic, questions: list[Any] | None = None) -> list[dict[str, str]]:
+    order = {"explain": 0, "failure": 1, "compare": 2, "debug": 3, "prereq": 4, "scenario": 5}
+    rows = sorted(
+        list(questions or []),
+        key=lambda q: (order.get(getattr(q, "kind", ""), 9), getattr(q, "id", 0)),
+    )
+    out: list[dict[str, str]] = []
+    for row in rows:
+        prompt = getattr(row, "prompt", "")
+        answer = getattr(row, "interview_answer", "")
+        if prompt and answer and all(item["q"] != prompt for item in out):
+            out.append({"q": prompt, "a": answer[:700]})
+        if len(out) == 5:
+            break
+    fallback = [
+        (f"When would you not use {topic.title}?", " ".join(topic.misconceptions or [])),
+        (f"What is the core trade-off of {topic.title}?", topic.explanation),
+        (f"Where would you debug {topic.title} first?", f"Start from the contract: {topic.summary}"),
+    ]
+    for question, answer in fallback:
+        if len(out) >= 5:
+            break
+        if answer and all(item["q"] != question for item in out):
+            out.append({"q": question, "a": answer})
+    return out[:5]
+
+
+def _spoken_answer(topic: CurriculumTopic) -> str:
+    parts = [topic.summary, topic.explanation]
+    if topic.key_points:
+        parts.append("The key points are " + "; ".join(topic.key_points[:3]) + ".")
+    if topic.real_world:
+        parts.append(f"For example, {topic.real_world[0]}.")
+    if topic.misconceptions:
+        parts.append(f"The limit I would mention is that {topic.misconceptions[0].lower()}.")
+    return " ".join(parts)[:900]
+
+
+def _project_drill(topic: CurriculumTopic, exercise: CodingExercise | None) -> list[dict[str, str]]:
+    drill: list[dict[str, str]] = []
+    if exercise is not None:
+        drill.append(
+            {
+                "q": f"In '{exercise.title}', why split the code into functions instead of one block?",
+                "a": "Each function has one job and can be tested alone; the entry point only wires them together.",
+            }
+        )
+        if exercise.complexity:
+            drill.append({"q": "What does the complexity say about larger inputs?", "a": exercise.complexity})
+        if exercise.tags:
+            drill.append(
+                {
+                    "q": f"Why are these concepts grouped here ({', '.join(exercise.tags[:4])})?",
+                    "a": "The tags map the exercise to the lesson; each tag is a concept you should be able to explain separately.",
+                }
+            )
+    else:
+        drill.append(
+            {
+                "q": f"Where would {topic.title} sit in a real system?",
+                "a": (topic.real_world or [topic.summary])[0],
+            }
+        )
+        if topic.key_points:
+            drill.append({"q": "What would you test first?", "a": f"The invariant behind it: {topic.key_points[0]}."})
+    return drill
+
+
+def blueprint_for(
+    topic: CurriculumTopic,
+    exercise: CodingExercise | None = None,
+    questions: list[Any] | None = None,
+) -> dict[str, Any]:
     """The 16-part lesson for one concept.
 
     ``depth`` says whether this is a hand-authored blueprint or a guided
@@ -324,6 +396,21 @@ def blueprint_for(topic: CurriculumTopic, exercise: CodingExercise | None = None
             f"Implement {topic.title} from scratch without looking at the solution, "
             "then compare your version and explain the differences."
         ),
+        "tradeoffs": [f"Careful: {item}" for item in mistakes[:4]]
+        or [f"The main limit: {topic.summary}"],
+        "worked_example": (
+            f"{real[0]}. {topic.explanation}" if real else topic.explanation
+        ),
+        "debugging_case": (
+            f"A teammate's use of {topic.title} gives a wrong or slow result. Reproduce it with a "
+            f"minimal input, state the contract ({topic.summary}), inspect "
+            f"{points[0].lower() if points else 'the inputs'}, and check for this trap: "
+            f"{mistakes[0] if mistakes else 'assuming it works'}. Confirm the fix with a test that "
+            "failed before."
+        ),
+        "followups": _followups(topic, questions),
+        "spoken_answer": _spoken_answer(topic),
+        "project_drill": _project_drill(topic, exercise),
         "interview": interview,
     }
 

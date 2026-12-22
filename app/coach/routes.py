@@ -1607,7 +1607,13 @@ def _mentor_context(
 
     lesson_session = mentor.start_or_resume(session, profile, topic)
     exercise = mentor.pick_exercise(session, topic)
-    blueprint = mentor.blueprint_for(topic, exercise)
+    related = session.scalars(
+        select(QuestionBankItem)
+        .where(QuestionBankItem.topic_id == topic.id)
+        .order_by(QuestionBankItem.id)
+        .limit(12)
+    ).all()
+    blueprint = mentor.blueprint_for(topic, exercise, questions=list(related))
     files = workspace.write_lesson(topic, blueprint, exercise)
     summary = mentor.progress_summary(lesson_session)
     return _ctx(
