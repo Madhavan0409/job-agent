@@ -256,4 +256,189 @@ print(answer("What is the meal cap?", chunks))""",
             {"q": "Why not fine-tune instead?", "company": "Infosys", "evidence": "COMMON PATTERN"},
         ],
     },
+    "sql-query-optimization": {
+        "depth": "full",
+        "intro": (
+            "In one sentence: an index is a sorted lookup structure that lets the database read fewer rows - "
+            "and the query planner decides whether using it is actually cheaper. This topic shows the "
+            "mechanism, the costs, working code, a real slow-query debugging case and the follow-ups."
+        ),
+        "what": (
+            "A database index is an auxiliary B-tree keyed by one or more columns. It trades storage and "
+            "write work for faster reads of selective predicates, joins and ordering."
+        ),
+        "why": (
+            "Without an index, a filtered query scans every row: O(n). A B-tree seek plus a small range is "
+            "O(log n + matches). But every index must also be maintained on writes, and the planner will "
+            "ignore an index when a scan is cheaper - so 'add an index' is a hypothesis, not a fix."
+        ),
+        "where": [
+            "Slow dashboards after a table grows",
+            "Joins on foreign keys",
+            "ORDER BY and pagination",
+            "Unique constraints (an index by another name)",
+        ],
+        "how": [
+            "Parse the SQL and enumerate access paths: full scan, each usable index, join orders.",
+            "Estimate cost from statistics: table size, distinct values, selectivity of each predicate.",
+            "An index seek costs log(n) plus one row fetch per match; a scan costs n sequential reads.",
+            "The planner chooses the cheapest estimate - which is why stale statistics cause bad plans.",
+            "Composite indexes are usable from the leftmost column only.",
+            "Every write updates every index on the table.",
+        ],
+        "tradeoffs": [
+            "Read speed vs write cost: each extra index slows inserts, updates and deletes.",
+            "Storage: an index can be as large as the indexed columns.",
+            "Covering index (all needed columns) avoids row lookups but duplicates more data.",
+            "High selectivity favours an index; low selectivity favours a scan.",
+            "More indexes give the planner more choices - including bad ones.",
+            "Optimiser estimates can be wrong when statistics are stale or values are correlated.",
+        ],
+        "architecture": [
+            "table heap: the rows",
+            "B-tree index: sorted keys -> row ids",
+            "statistics: row counts and distinct values per column",
+            "planner: cost estimates -> chosen plan",
+            "EXPLAIN ANALYZE: the actual plan with real timings and row counts",
+        ],
+        "worked_example": (
+            "20,000 events, 500 users, so about 40 rows per user. The query user_id = 42 touches 0.2% of the "
+            "table: the planner uses the index because 40 lookups beat 20,000 reads. The query kind = 'view' "
+            "touches a third of the table: the planner keeps the full scan because 6,667 random lookups would be "
+            "slower than reading the table once, even if an index on kind existed."
+        ),
+        "skeleton": """import sqlite3
+
+conn = sqlite3.connect(":memory:")
+conn.execute("CREATE TABLE events (id INTEGER PRIMARY KEY, user_id INTEGER, kind TEXT, created_at TEXT)")
+# TODO: insert 20,000 rows
+# TODO: print the plan before an index, create the index, print it after
+# TODO: show a low-selectivity query that still scans
+""",
+        "implementation": """import sqlite3
+
+conn = sqlite3.connect(":memory:")
+conn.execute(
+    "CREATE TABLE events (id INTEGER PRIMARY KEY, user_id INTEGER, kind TEXT, created_at TEXT)"
+)
+conn.executemany(
+    "INSERT INTO events (user_id, kind, created_at) VALUES (?, ?, ?)",
+    [(i % 500, "click" if i % 3 else "view", f"2026-01-{i % 28 + 1:02d}") for i in range(20000)],
+)
+
+
+def plan(sql):
+    return [row[3] for row in conn.execute("EXPLAIN QUERY PLAN " + sql)]
+
+
+query = "SELECT count(*) FROM events WHERE user_id = 42"
+print("before:", plan(query))
+print("rows:", conn.execute(query).fetchone()[0])
+
+conn.execute("CREATE INDEX idx_events_user ON events(user_id)")
+print("after:", plan(query))
+print("rows:", conn.execute(query).fetchone()[0])
+
+low = "SELECT count(*) FROM events WHERE kind = 'view'"
+print("low-selectivity:", plan(low))""",
+        "line_notes": [
+            "EXPLAIN QUERY PLAN shows the access method, not the timings - it is the first diagnostic.",
+            "The same query returns the same 40 rows with and without the index: an index changes speed, not meaning.",
+            "The planner can use the index alone for count(*), because user_id is in the index: a covering index.",
+            "The low-selectivity query keeps SCAN even though kind is a real predicate.",
+        ],
+        "expected_output": """before: ['SCAN events']
+rows: 40
+after: ['SEARCH events USING COVERING INDEX idx_events_user (user_id=?)']
+rows: 40
+low-selectivity: ['SCAN events']""",
+        "run_command": "python lesson.py",
+        "debugging_case": (
+            "A dashboard query got slower after someone added an index. EXPLAIN ANALYZE shows the index is "
+            "used, but rows examined are still huge. First compare the planner's estimated rows with the actual "
+            "rows - a big mismatch means stale statistics or correlated columns. Then check: is the predicate "
+            "selective? is the indexed expression sargable (WHERE lower(email) = ... cannot use an index on "
+            "email)? does the composite index start with the column you filter on? is it covering, or does each "
+            "match cost a random row fetch? Fix the cheapest cause first, and re-measure the same query with the "
+            "same parameters before and after. Never conclude 'the index made it slower' without the plan."
+        ),
+        "followups": [
+            {
+                "q": "Why doesn't an index on kind help WHERE kind = 'view'?",
+                "a": "Because a third of the rows match. The planner compares a sequential scan of the table with thousands of index lookups plus row fetches; for low selectivity the scan wins. Selectivity, not the existence of an index, decides.",
+            },
+            {
+                "q": "What is a covering index?",
+                "a": "An index that contains every column the query needs, so the engine answers from the index without touching the table. In the demo, count(*) over user_id is covered by idx_events_user. It saves random row fetches at the cost of wider indexes.",
+            },
+            {
+                "q": "Why does WHERE lower(email) = 'x' ignore an index on email?",
+                "a": "The index stores raw email values; the predicate asks about a function of them, so the engine cannot seek. Fixes: store a normalised column, create an expression index (WHERE supported), or query case-insensitively with a matching collation.",
+            },
+            {
+                "q": "How do you order the columns of a composite index?",
+                "a": "Equality predicates first, then the range or sort column, following the leftmost-prefix rule. An index on (tenant_id, created_at) serves tenant filters with date ordering; (created_at, tenant_id) does not serve a tenant-only filter.",
+            },
+            {
+                "q": "When would you deliberately not add an index?",
+                "a": "On a small table, on a write-heavy table where the column is rarely filtered, on a low-selectivity column, when the index duplicates an existing prefix, or when the query needs most rows anyway. Each index must earn its write cost.",
+            },
+        ],
+        "spoken_answer": (
+            "An index is a sorted B-tree from a column value to the row, so a selective filter becomes a seek "
+            "instead of a full scan. It is not free: every insert, update and delete must update each index, and "
+            "it consumes space. The planner decides whether to use it by comparing estimated costs - a "
+            "low-selectivity predicate usually stays a scan because thousands of random row lookups are slower "
+            "than reading the table once. So the workflow is: find the slow query, read EXPLAIN ANALYZE, compare "
+            "estimated with actual rows, check that the predicate is sargable and the composite index starts "
+            "with the filtered column, then measure again. I have seen indexes make things slower when they were "
+            "added by habit instead of by evidence."
+        ),
+        "project_drill": [
+            {
+                "q": "In app/coach/gaps.py you select only three columns from discovered_jobs. Why not load whole rows?",
+                "a": "The report needs only requirements, company and source_key. Loading every column reads and materialises far more data than needed - the same idea as a covering index: touch only what the query uses. It made the page load in about 3 seconds instead of over 30.",
+            },
+            {
+                "q": "Why does /jobs run a separate count query before the paginated select?",
+                "a": "The UI needs the real total for 'page X of Y', but only 100 rows. Counting with the same filters and then selecting with limit/offset is the standard pattern; the old fixed 300-row cap hid listings with no pagination.",
+            },
+            {
+                "q": "Why join job_match_scores with a score_version filter?",
+                "a": "Several scoring versions can exist for the same job. Without the filter you would join a stale score and show the wrong number; the filter keeps one current row per job.",
+            },
+            {
+                "q": "Why is discovered_jobs.url_hash indexed and unique?",
+                "a": "Deduplication looks jobs up by the canonical URL hash on every discovery. A unique index makes that lookup fast and makes a duplicate insert fail instead of silently creating a second row.",
+            },
+            {
+                "q": "Why did the pipeline start committing every 100 jobs during scoring?",
+                "a": "On SQLite one write transaction holds the write lock. Scoring thousands of jobs in one transaction blocked dashboard approvals with 'database is locked'. Batched commits release the lock, trading a little speed for concurrency.",
+            },
+        ],
+        "exercise": (
+            "Small step: run the code. Then add an index on kind and re-check the low-selectivity plan. "
+            "Explain why the planner still scans."
+        ),
+        "common_errors": [
+            "Adding an index without reading the plan first.",
+            "Wrapping the indexed column in a function.",
+            "Assuming an index makes writes faster.",
+            "Forgetting that composite indexes are leftmost-prefix only.",
+        ],
+        "modifications": [
+            "Change the predicate to user_id < 10 and compare the plan.",
+            "Create a composite index (kind, user_id) and see which query it serves.",
+            "Run EXPLAIN ANALYZE in PostgreSQL (if available) and compare estimated vs actual rows.",
+        ],
+        "challenge": (
+            "Given a slow query and its EXPLAIN output, decide whether the fix is an index, a rewrite, "
+            "or a smaller query - and prove it with measurements."
+        ),
+        "interview": [
+            {"q": "When does an index hurt?", "company": "Amazon", "evidence": "COMMON PATTERN"},
+            {"q": "How do you prove a query got faster?", "company": "Microsoft", "evidence": "COMMON PATTERN"},
+            {"q": "Why can the planner ignore your index?", "company": "Infosys", "evidence": "COMMON PATTERN"},
+        ],
+    },
 }

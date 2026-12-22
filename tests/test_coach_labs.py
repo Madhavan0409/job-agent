@@ -153,18 +153,22 @@ def test_generated_scenarios_are_hidden_by_default(client, session):
     assert needle in full.text
 
 
-def test_the_deep_rag_blueprint_is_full_and_complete():
+def test_deep_blueprints_are_full_and_complete():
+    from types import SimpleNamespace
+
     from app.coach.content import TOPICS
     from app.coach.content.deep_topics import DEEP_BLUEPRINTS, TOPIC_LIST
     from app.coach.mentor import blueprint_for
-    from types import SimpleNamespace
 
     assert len(TOPIC_LIST) == 25
-    assert len(DEEP_BLUEPRINTS) >= 1
-    topic = next(t for t in TOPICS if t["slug"] == "genai-rag-architecture")
-    blueprint = blueprint_for(SimpleNamespace(**{"meta": {}, **topic}))
-    assert blueprint["depth"] == "full"
-    for key in ("tradeoffs", "worked_example", "debugging_case", "spoken_answer", "project_drill", "line_explanations"):
-        assert blueprint[key], key
-    assert len(blueprint["followups"]) == 5
-    assert all(item["q"] and item["a"] for item in blueprint["followups"])
+    assert DEEP_BLUEPRINTS
+    known = {t["slug"] for t in TOPICS}
+    for slug in DEEP_BLUEPRINTS:
+        assert slug in known
+        topic = next(t for t in TOPICS if t["slug"] == slug)
+        blueprint = blueprint_for(SimpleNamespace(**{"meta": {}, **topic}))
+        assert blueprint["depth"] == "full"
+        for key in ("tradeoffs", "worked_example", "debugging_case", "spoken_answer", "project_drill", "line_explanations"):
+            assert blueprint[key], (slug, key)
+        assert len(blueprint["followups"]) == 5
+        assert all(item["q"] and item["a"] for item in blueprint["followups"])
