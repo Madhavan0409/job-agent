@@ -617,3 +617,16 @@ True""",
         ],
     },
 }
+
+# Deep-topic batches live in separate modules so they can be written and
+# verified independently. A missing batch is simply not merged; a broken one
+# raises instead of being silently ignored.
+import importlib as _importlib
+
+for _batch in ("deep_part_a", "deep_part_b", "deep_part_c", "deep_part_d"):
+    try:
+        _module = _importlib.import_module(f"app.coach.content.{_batch}")
+    except ModuleNotFoundError:
+        continue
+    else:
+        DEEP_BLUEPRINTS.update(_module.DEEP_BLUEPRINTS)

@@ -147,10 +147,11 @@ def explain_lines(code: str) -> list[dict[str, Any]]:
         if stripped.startswith("#"):
             text = "A comment: a note for humans. Python ignores this line."
         elif re.match(r"def\s+\w+\s*\(", stripped):
-            match = re.match(r"def\s+(\w+)\s*\((.*?)\)", stripped)
+            name = re.match(r"def\s+(\w+)", stripped).group(1)
+            params = stripped.split("(", 1)[1].rstrip(":").strip() if "(" in stripped else ""
             text = (
-                f"Creates a reusable machine named `{match.group(1)}`. "
-                f"Its inputs are `{match.group(2) or 'none'}`. Defining it runs nothing yet."
+                f"Creates a reusable machine named `{name}`. "
+                f"Its inputs are `{params or 'none'}`. Defining it runs nothing yet."
             )
             why = "Without a function you would repeat the same lines everywhere."
         elif re.match(r"class\s+\w+", stripped):
