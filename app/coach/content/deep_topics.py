@@ -441,4 +441,179 @@ low-selectivity: ['SCAN events']""",
             {"q": "Why can the planner ignore your index?", "company": "Infosys", "evidence": "COMMON PATTERN"},
         ],
     },
+    "python-functions": {
+        "depth": "full",
+        "intro": (
+            "In one sentence: default arguments are evaluated once, when the function is defined, "
+            "so a mutable default is shared by every call. This lesson shows the mechanism, the fix, "
+            "the variants and the follow-ups."
+        ),
+        "what": (
+            "A default argument is a value bound when the function is defined and stored on the "
+            "function object. If it is mutable, every call that omits the argument mutates the same object."
+        ),
+        "why": (
+            "Defaults are meant to make an argument optional. Evaluating them once is cheap and "
+            "predictable for immutables, but for lists, dicts and sets it silently turns a per-call value "
+            "into persistent shared state - which causes cross-request leaks and slow memory growth."
+        ),
+        "where": [
+            "Request handlers that accumulate logs or errors",
+            "Caches implemented as default dicts",
+            "Recursive helpers with an accumulator",
+            "Dataclasses and ORM models",
+        ],
+        "how": [
+            "`def` runs once and creates a function object.",
+            "Each default expression is evaluated at that moment and stored in `fn.__defaults__`.",
+            "A call that omits the argument binds the stored object - the same one every time.",
+            "Mutating it (append, update, add) persists between calls.",
+            "Passing an explicit argument bypasses the default entirely.",
+            "Fix: use an immutable default, or `None` plus an allocation inside the function.",
+        ],
+        "tradeoffs": [
+            "Allocating inside the function costs a tiny bit per call, but removes hidden state.",
+            "`None` as a sentinel fails if None is a meaningful value; use a private `object()` then.",
+            "Immutable defaults (tuple, frozenset) are safe but restrict what the caller can do.",
+            "A deliberately shared default (a cache) can be useful, but must be documented and named.",
+            "Dataclass `default_factory` is per-instance; `default=[]` is rejected at class definition.",
+        ],
+        "architecture": [
+            "function object -> __defaults__ tuple -> shared default object -> mutated across calls",
+            "call without argument -> bind the stored object",
+            "call with argument -> bind the caller's object",
+        ],
+        "worked_example": (
+            "`add('a')` appends to the default list and returns ['a']. `add('b')` reuses that same list "
+            "and returns ['a', 'b']. Passing an explicit [] gives ['c'] and does not touch the default. "
+            "The next default call returns ['a', 'b', 'd'] - proof that the object persisted. "
+            "`add.__defaults__[0] is add.__defaults__[0]` is True: it is one object."
+        ),
+        "skeleton": """def add(item, bucket=[]):
+    # TODO: show the bug
+    ...
+
+def fixed(item, bucket=None):
+    # TODO: allocate inside
+    ...
+""",
+        "implementation": """def add(item, bucket=[]):
+    bucket.append(item)
+    return bucket
+
+
+print(add("a"))
+print(add("b"))
+print(add("c", []))
+print(add("d"))
+
+
+def fixed(item, bucket=None):
+    bucket = [] if bucket is None else bucket
+    bucket.append(item)
+    return bucket
+
+
+print(fixed("a"))
+print(fixed("b"))
+print(add.__defaults__[0] is add.__defaults__[0])""",
+        "line_notes": [
+            "`bucket=[]` is evaluated once at def time, not per call.",
+            "`bucket.append(item)` mutates the shared object.",
+            "`add('c', [])` proves an explicit argument bypasses the default.",
+            "`bucket=None` plus allocation makes each call independent.",
+            "The identity check is the shortest proof of sharing.",
+        ],
+        "expected_output": """['a']
+['a', 'b']
+['c']
+['a', 'b', 'd']
+['a']
+['b']
+True""",
+        "run_command": "python lesson.py",
+        "debugging_case": (
+            "A web handler `def log(message, entries=[])` keeps every request's entries forever: memory "
+            "grows and one user's data appears in another's response. Diagnose by printing `id(entries)` "
+            "and `len(entries)` at entry - the id stays the same across requests. Do not 'fix' it by "
+            "clearing the list at the end; that hides the leak and breaks concurrent requests. Fix the "
+            "signature: `entries=None`, then `entries = [] if entries is None else entries`. Add a test "
+            "that calls the function twice and asserts the second call starts empty."
+        ),
+        "followups": [
+            {
+                "q": "Does the same bug happen with a default dict or set?",
+                "a": "Yes. Any mutable object is shared: dict, set, bytearray, a custom object. The fix is the same: use None (or a private sentinel) and create a fresh object inside.",
+            },
+            {
+                "q": "Why doesn't it happen with an int or a string default?",
+                "a": "They are immutable. `count += 1` rebinds the local name to a new int instead of changing the shared object, so the default is never mutated.",
+            },
+            {
+                "q": "How do dataclasses handle it?",
+                "a": "`field(default_factory=list)` calls the factory for each instance. `default=[]` is rejected at class definition with a ValueError, precisely because the list would be shared by every instance.",
+            },
+            {
+                "q": "Is None always a safe sentinel?",
+                "a": "Only if None is not a meaningful argument value. If it is, create a module-level `_MISSING = object()` and use that as the sentinel.",
+            },
+            {
+                "q": "How do you catch it in code review?",
+                "a": "Search signatures for `=[]`, `={}`, `=set()`, `=dict()` and any constructor call. Check `fn.__defaults__`. And require a test that calls the function twice.",
+            },
+        ],
+        "spoken_answer": (
+            "Default arguments are evaluated once, when the function is defined, and stored on the function "
+            "object. For an immutable default that is harmless. For a list or dict it means every call shares "
+            "and mutates the same object, so state leaks between calls - in a web app, between requests. The fix "
+            "is to default to None and allocate inside, or to use an immutable default. If None is a valid value, "
+            "use a private sentinel object. Dataclasses enforce the same rule with default_factory. I would catch "
+            "it in review by searching signatures for mutable literals and by adding a test that calls twice."
+        ),
+        "project_drill": [
+            {
+                "q": "In app/coach/evaluation.py, Evaluation uses field(default_factory=list) for its lists. Why not default=[]?",
+                "a": "Every Evaluation would share one list, so correct_points from one answer would leak into another - and dataclasses reject default=[] outright. default_factory allocates a new list per instance.",
+            },
+            {
+                "q": "app/domain/requirements.py uses field(default_factory=Field) and default_factory=list. What is the risk without them?",
+                "a": "All Requirements instances would share the same Field objects and lists; extracting one job would mutate the next job's requirements. That is the mutable-default bug at dataclass scale.",
+            },
+            {
+                "q": "In app/coach/models.py, JSON columns use default=list. How is that different from a Python default argument?",
+                "a": "SQLAlchemy treats the callable as a per-row insert default: it calls list() for each new row. A bare [] there would be one object reused across rows.",
+            },
+            {
+                "q": "app/recruitment/service.py SearchOptions uses scalar defaults (verify_top=6, prepare=True). Why is that safe?",
+                "a": "Integers, booleans and strings are immutable, so they cannot be mutated through one instance. Only mutable defaults are dangerous.",
+            },
+            {
+                "q": "How would you write a regression test for the log() leak in the repo?",
+                "a": "Call the function twice with no entries argument and assert the second result is empty and that the ids differ; then a concurrent-style test with two explicit lists.",
+            },
+        ],
+        "exercise": (
+            "Small step: run the code. Then delete the `add('c', [])` line and predict every later line "
+            "before running again."
+        ),
+        "common_errors": [
+            "Using [] or {} as a default",
+            "Clearing the shared list instead of fixing the signature",
+            "Using None as a sentinel when None is a real value",
+            "Assuming a default is recreated on each call",
+        ],
+        "modifications": [
+            "Replace the None sentinel with a private _MISSING object and a test for it.",
+            "Write a class whose __init__ has the same bug, then fix it.",
+            "Show the dataclass default_factory version and run it twice.",
+        ],
+        "challenge": (
+            "Design an API where a shared cache is deliberate: make it explicit, named and documented, "
+            "and prove with a test that the sharing is intended."
+        ),
+        "interview": [
+            {"q": "Why is def f(x, items=[]) dangerous?", "company": "Amazon", "evidence": "COMMON PATTERN"},
+            {"q": "How would you fix it without changing the public API?", "company": "Infosys", "evidence": "COMMON PATTERN"},
+        ],
+    },
 }
